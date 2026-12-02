@@ -56,7 +56,8 @@ html, body {
   font-family: var(--font-artsy-sans);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  /* ponytail: overflow-x: clip avoids breaking position: sticky inside CardDeal while preventing horizontal overflow */
+  overflow-x: clip;
 }
 
 /* Lined notebook ruled paper background: sections stay transparent so the seamless, continuous 34px body grid shines through everywhere without breaks or mismatched intervals */

@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { createPortal } from "react-dom";
+import React, { useState, useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 import TechText from "./TechText";
 import HalftoneWordmarkFooter from "./HalftoneWordmarkFooter";
+import CardDeal from "./components/ui/CardDeal";
+import ParticleTitle from "./components/ui/ParticleTitle";
 import "./App.css";
 
 if (typeof window !== "undefined") {
@@ -15,6 +16,81 @@ if (typeof window !== "undefined") {
 // Staggered characters for splash intro
 const INTRO_1 = "Oh, hello!".split("");
 const INTRO_2 = "You found me!".split("");
+
+const HOME_WHAT_I_DO_ITEMS = [
+  {
+    id: "web",
+    tag: "Full-Stack & Web",
+    tagBg: "var(--ca-blue)",
+    tagInk: "#ffffff",
+    accentCls: "is-blue",
+    icon: "/emojis/web-dev.jpg",
+    title: "Web Development",
+    desc: "Modern, responsive websites and full-stack web applications built with React, Next.js, and scalable APIs.",
+    stack: "React · Next.js · Node · Laravel",
+  },
+  {
+    id: "mobile",
+    tag: "iOS & Android",
+    tagBg: "var(--ca-green)",
+    tagInk: "#ffffff",
+    accentCls: "is-green",
+    icon: "/emojis/mobile-app.jpg",
+    title: "Mobile App Dev",
+    desc: "Cross-platform mobile apps with intuitive UX, smooth navigation, and clean architecture using Flutter & Firebase.",
+    stack: "Flutter · Dart · Firebase · BLoC",
+  },
+  {
+    id: "uiux",
+    tag: "Design Systems",
+    tagBg: "var(--ca-yellow)",
+    tagInk: "var(--ca-ink)",
+    accentCls: "is-yellow",
+    icon: "/emojis/uiux-design.jpg",
+    title: "UI/UX Design",
+    desc: "User-centered wireframes, interactive prototypes, and component design systems crafted in Figma.",
+    stack: "Figma · Wireframes · Design Tokens",
+  },
+  {
+    id: "branding",
+    tag: "Visual Identity",
+    tagBg: "var(--ca-magenta)",
+    tagInk: "#ffffff",
+    accentCls: "is-magenta",
+    icon: "/emojis/brand-identity.jpg",
+    title: "Brand Identity",
+    desc: "Distinctive logos, typography, color palettes, and comprehensive visual systems that build credibility.",
+    stack: "Brand Systems · Typography · Vectors",
+  },
+];
+
+const HOME_DEAL_CARDS = HOME_WHAT_I_DO_ITEMS.map((item) => ({
+  label: `${item.title} (${item.tag}): ${item.desc} — ${item.stack}`,
+  content: (
+    <div className={`ca-deal-card-face ${item.accentCls}`}>
+      <div className="ca-deal-card-inner">
+        <div className="ca-deal-card-top">
+          <div className="ca-deal-card-meta">
+            <span className="ca-deal-icon-badge">
+              <img src={item.icon} alt={item.title} className="ca-emoji-img" />
+            </span>
+            <span
+              className="ca-deal-tag ca-mono"
+              style={{ "--tag-bg": item.tagBg, "--tag-ink": item.tagInk }}
+            >
+              {item.tag}
+            </span>
+          </div>
+          <h3 className="ca-deal-card-title">{item.title}</h3>
+          <p className="ca-deal-card-desc">{item.desc}</p>
+        </div>
+        <div className="ca-deal-card-foot">
+          <span className="ca-deal-stack ca-mono">{item.stack}</span>
+        </div>
+      </div>
+    </div>
+  ),
+}));
 
 function AboutView({ navigateTo }) {
   const [reactionsCount, setReactionsCount] = useState(1);
@@ -2594,9 +2670,8 @@ function ServicesView({ navigateTo }) {
   );
 }
 
-const DEFAULT_HERO_COPY = {
-  line1: "Turning ideas into",
-  line2: "powerful digital experiences.",
+const HERO_SUB_COPY = {
+  title: "Turning ideas into powerful digital experiences.",
   bio: "I design and develop modern websites, mobile applications, intuitive user interfaces, and distinctive brand identities. I combine technology, creativity, and problem-solving to transform ideas into meaningful digital\u00A0products.",
   tagline: "Exploring ideas. Designing experiences. Building what's next.",
 };
@@ -2607,37 +2682,6 @@ const BIO_HIGHLIGHT_MAP = [
   { phrase: "intuitive user interfaces", cls: "hl-pink" },
   { phrase: "distinctive brand identities", cls: "hl-purple" },
 ];
-
-// Zero-reflow single-letter mechanical typewriter word renderer
-function renderTypedWords(text, keyPrefix, pauseMs = 0) {
-  if (!text) return null;
-  const words = text.split(" ");
-  return words.map((word, wIdx) => (
-    <React.Fragment key={`${keyPrefix}-w-${wIdx}`}>
-      <span className="ca-tw-word">
-        {Array.from(word).map((ch, cIdx) => (
-          <span
-            key={`${keyPrefix}-${wIdx}-${cIdx}`}
-            className="ca-tw-char"
-            data-tw="char"
-            data-tw-pause={
-              cIdx === word.length - 1 && wIdx === words.length - 1 && pauseMs
-                ? pauseMs
-                : ch === "."
-                  ? 180
-                  : ch === ","
-                    ? 95
-                    : 0
-            }
-          >
-            {ch}
-          </span>
-        ))}
-      </span>
-      {wIdx < words.length - 1 ? " " : null}
-    </React.Fragment>
-  ));
-}
 
 function renderBioWithHighlights(bioText) {
   const parts = [];
@@ -2653,1163 +2697,24 @@ function renderBioWithHighlights(bioText) {
       }
     }
     if (!earliest) {
-      parts.push(
-        <React.Fragment key={`bp-${idx++}`}>
-          {renderTypedWords(remaining, `b-tail-${idx}`)}
-        </React.Fragment>
-      );
+      parts.push(<React.Fragment key={`bp-${idx++}`}>{remaining}</React.Fragment>);
       break;
     }
     if (earliest.pos > 0) {
-      const before = remaining.slice(0, earliest.pos);
       parts.push(
         <React.Fragment key={`bp-${idx++}`}>
-          {renderTypedWords(before, `b-pre-${idx}`)}
+          {remaining.slice(0, earliest.pos)}
         </React.Fragment>
       );
     }
     parts.push(
       <span key={`bp-${idx++}`} className={`ca-hero-hl ${earliest.item.cls}`}>
-        {renderTypedWords(earliest.item.phrase, `b-hl-${idx}`)}
+        {earliest.item.phrase}
       </span>
     );
     remaining = remaining.slice(earliest.pos + earliest.item.phrase.length);
   }
   return parts;
-}
-
-const CAPSULE_MODELS = [
-  { id: "classic", label: "Classic" },
-  { id: "voxel", label: "Voxel" },
-  { id: "volcanic", label: "Volcanic rock" },
-  { id: "seaglass", label: "Sea glass" },
-];
-
-const CAPSULE_COLORS = [
-  { id: "original", label: "Original", hex: "#eeeadf", dark: "#d4cec0" },
-  { id: "vermilion", label: "Vermilion", hex: "#ea580c", dark: "#b83d04" },
-  { id: "terracotta", label: "Terracotta", hex: "#a55336", dark: "#793821" },
-  { id: "sage", label: "Sage", hex: "#859472", dark: "#5f6e4d" },
-  { id: "cobalt", label: "Cobalt", hex: "#1f58b8", dark: "#153d84" },
-  { id: "charcoal", label: "Charcoal", hex: "#32353a", dark: "#1b1d20" },
-  { id: "ochre", label: "Ochre", hex: "#d89d10", dark: "#a37206" },
-  { id: "burgundy", label: "Burgundy", hex: "#6d2633", dark: "#4b1620" },
-  { id: "plum", label: "Plum", hex: "#47374f", dark: "#2e2234" },
-  { id: "teal", label: "Deep teal", hex: "#245760", dark: "#15383e" },
-  { id: "rose", label: "Dusty rose", hex: "#c77a82", dark: "#99535b" },
-  { id: "lime", label: "Chartreuse", hex: "#a9b614", dark: "#7a840a" },
-];
-
-const CAPSULE_SURFACES = [
-  { id: "solid", label: "Solid" },
-  { id: "vermilion-flow", label: "Vermilion flow" },
-  { id: "cobalt-wave", label: "Cobalt wave" },
-  { id: "moss-speckle", label: "Moss speckle" },
-];
-
-const RAIL_FINISHES = [
-  { id: "charcoal", label: "Original charcoal" },
-  { id: "steel", label: "Brushed steel" },
-  { id: "chrome", label: "Chrome" },
-  { id: "aluminum", label: "Satin aluminum" },
-  { id: "nickel", label: "Warm nickel" },
-  { id: "champagne", label: "Champagne" },
-  { id: "titanium", label: "Titanium" },
-];
-
-const FAST_BIGRAMS = new Set([
-  "th", "he", "in", "er", "an", "re", "on", "at", "en", "nd",
-  "ti", "es", "or", "te", "of", "ed", "is", "it", "al", "de",
-  "st", "ar", "to", "nt", "ng", "se", "ha", "as", "ou", "io",
-]);
-
-// Lightweight native Web Audio mechanical typewriter sound synthesizer (zero audio files/deps)
-function createTypewriterSound() {
-  let ctx = null;
-  let noiseBuf = null;
-
-  const ensureCtx = () => {
-    if (typeof window === "undefined") return null;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return null;
-    if (!ctx) {
-      try {
-        ctx = new AudioCtx();
-      } catch {
-        return null;
-      }
-    }
-    if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
-    }
-    if (!noiseBuf && ctx) {
-      const len = Math.floor(ctx.sampleRate * 0.04);
-      noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i += 1) {
-        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.24));
-      }
-    }
-    return ctx;
-  };
-
-  const playKey = (heavy = false, seed = 0) => {
-    const audio = ensureCtx();
-    if (!audio || audio.state !== "running") return;
-    const now = audio.currentTime;
-
-    // 1. Crisp steel typebar-on-ribbon clack (bandpass noise transient)
-    const src = audio.createBufferSource();
-    src.buffer = noiseBuf;
-    const filter = audio.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(2600 + ((seed * 197) % 1300), now);
-    filter.Q.setValueAtTime(1.8, now);
-    const gain = audio.createGain();
-    gain.gain.setValueAtTime(heavy ? 0.12 : 0.085, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
-    src.connect(filter).connect(gain).connect(audio.destination);
-    src.start(now);
-
-    // 2. Subtle rubber-platen mechanical thump
-    const osc = audio.createOscillator();
-    const oscGain = audio.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(heavy ? 148 : 132, now);
-    osc.frequency.exponentialRampToValueAtTime(52, now + 0.032);
-    oscGain.gain.setValueAtTime(heavy ? 0.07 : 0.048, now);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.034);
-    osc.connect(oscGain).connect(audio.destination);
-    osc.start(now);
-    osc.stop(now + 0.036);
-  };
-
-  const playReturn = () => {
-    const audio = ensureCtx();
-    if (!audio || audio.state !== "running") return;
-    const now = audio.currentTime;
-
-    // Vintage margin bell "ding!" (damped metallic overtones)
-    [2140, 4320].forEach((freq, i) => {
-      const osc = audio.createOscillator();
-      const gain = audio.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(i === 0 ? 0.052 : 0.018, now);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + (i === 0 ? 0.36 : 0.22));
-      osc.connect(gain).connect(audio.destination);
-      osc.start(now);
-      osc.stop(now + 0.38);
-    });
-
-    // Soft 3-tick mechanical platen ratchet roll-up
-    [0.06, 0.11, 0.16].forEach((offset, idx) => {
-      const src = audio.createBufferSource();
-      src.buffer = noiseBuf;
-      const filter = audio.createBiquadFilter();
-      filter.type = "highpass";
-      filter.frequency.setValueAtTime(1900 + idx * 240, now + offset);
-      const gain = audio.createGain();
-      gain.gain.setValueAtTime(0.038, now + offset);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.02);
-      src.connect(filter).connect(gain).connect(audio.destination);
-      src.start(now + offset);
-    });
-  };
-
-  const unlock = () => {
-    ensureCtx();
-  };
-
-  return { playKey, playReturn, unlock };
-}
-
-function renderManualLineTokens(line, lineIdx) {
-  if (!line) return null;
-  const tokens = [];
-  const regex = /(\S+|\s+)/g;
-  let match;
-  while ((match = regex.exec(line)) !== null) {
-    tokens.push({
-      text: match[0],
-      start: match.index,
-      isSpace: /^\s+$/.test(match[0]),
-    });
-  }
-  return tokens.map((tok) =>
-    tok.isSpace ? (
-      <span key={`l${lineIdx}-s${tok.start}`} className="ca-tw-manual-space">
-        {tok.text}
-      </span>
-    ) : (
-      <span
-        key={`l${lineIdx}-w${tok.start}`}
-        className={`ca-tw-manual-word${tok.text.length > 26 ? " is-breakable" : ""}`}
-      >
-        {Array.from(tok.text).map((ch, i) => (
-          <span key={`l${lineIdx}-c${tok.start + i}`} className="ca-tw-manual-char">
-            {ch}
-          </span>
-        ))}
-      </span>
-    )
-  );
-}
-
-function HeroTypewriterBlock({ readyToType, settingsOpen, onCloseSettings }) {
-  const rootRef = useRef(null);
-  const paperRef = useRef(null);
-  const railRef = useRef(null);
-  const capsuleRef = useRef(null);
-  const manualInputRef = useRef(null);
-  const manualSheetRef = useRef(null);
-  const manualCaretRef = useRef(null);
-  const strikeToggleRef = useRef(false);
-  const soundRef = useRef(null);
-  const soundEnabledRef = useRef(true);
-  const finishTypingRef = useRef(null);
-  const manualReturnTimerRef = useRef(0);
-  const lastManualActionRef = useRef(null);
-  const prevManualRatioRef = useRef(14);
-  const dragRef = useRef({ active: false, pointerId: null, startX: 0, moved: false, lastStrikeX: 0 });
-
-  const [isDone, setIsDone] = useState(false);
-  const [manualMode, setManualMode] = useState(false);
-  const [manualFocused, setManualFocused] = useState(false);
-  const [manualText, setManualText] = useState("");
-  const [studioTab, setStudioTab] = useState("capsule");
-  const [nightMode, setNightMode] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [capsuleModel, setCapsuleModel] = useState("classic");
-  const [capsuleColorId, setCapsuleColorId] = useState("original");
-  const [capsuleSurface, setCapsuleSurface] = useState("solid");
-  const [railMode, setRailMode] = useState("metal");
-  const [railFinish, setRailFinish] = useState("charcoal");
-
-  const activeColor = CAPSULE_COLORS.find((c) => c.id === capsuleColorId) || CAPSULE_COLORS[0];
-
-  useEffect(() => {
-    soundEnabledRef.current = soundEnabled;
-  }, [soundEnabled]);
-
-  useEffect(() => {
-    soundRef.current = createTypewriterSound();
-    const unlockOnce = () => {
-      if (soundEnabledRef.current && soundRef.current) {
-        soundRef.current.unlock();
-      }
-    };
-    window.addEventListener("pointerdown", unlockOnce, { passive: true, once: true });
-    window.addEventListener("keydown", unlockOnce, { passive: true, once: true });
-    return () => {
-      window.removeEventListener("pointerdown", unlockOnce);
-      window.removeEventListener("keydown", unlockOnce);
-      clearTimeout(manualReturnTimerRef.current);
-    };
-  }, []);
-
-  // Alternating CSS keyframe trigger (.strike-a / .strike-b) guarantees a full crisp T-hammer swing + recoil on EVERY keystroke
-  const pulseHammer = (heavy = false, seed = 0) => {
-    const cap = capsuleRef.current;
-    if (cap) {
-      strikeToggleRef.current = !strikeToggleRef.current;
-      cap.classList.remove("strike-a", "strike-b");
-      cap.classList.add(strikeToggleRef.current ? "strike-a" : "strike-b");
-    }
-    if (soundEnabledRef.current && soundRef.current) {
-      soundRef.current.playKey(heavy, seed);
-    }
-  };
-
-  const triggerCarriageReturn = (targetPct, withBell = true) => {
-    const cap = capsuleRef.current;
-    if (cap) {
-      cap.classList.add("is-returning");
-      cap.style.left = `${targetPct.toFixed(1)}%`;
-      clearTimeout(manualReturnTimerRef.current);
-      manualReturnTimerRef.current = setTimeout(() => {
-        cap.classList.remove("is-returning");
-      }, 280);
-    }
-    if (withBell && soundEnabledRef.current && soundRef.current) {
-      soundRef.current.playReturn();
-    }
-  };
-
-  const focusManualInput = () => {
-    const el = manualInputRef.current;
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    const end = el.value.length;
-    try {
-      el.setSelectionRange(end, end);
-    } catch {
-      // ignore selection errors on non-focusable states
-    }
-  };
-
-  const enterManualMode = () => {
-    if (finishTypingRef.current) finishTypingRef.current(false);
-    if (paperRef.current) {
-      paperRef.current.style.setProperty("--paper-y", "0px");
-    }
-    if (soundEnabledRef.current && soundRef.current) {
-      soundRef.current.unlock();
-    }
-    lastManualActionRef.current = { type: "init", ch: "", len: manualText.length };
-    setManualMode(true);
-    // Focus synchronously inside click gesture so mobile soft keyboards open immediately
-    focusManualInput();
-  };
-
-  const exitManualMode = () => {
-    setManualMode(false);
-    setManualFocused(false);
-    manualInputRef.current?.blur();
-    if (paperRef.current) {
-      paperRef.current.style.setProperty("--paper-y", "0px");
-    }
-    triggerCarriageReturn(50, false);
-    pulseHammer(false, 3);
-  };
-
-  const clearManualSheet = () => {
-    lastManualActionRef.current = { type: "clear", ch: "", len: 0 };
-    setManualText("");
-    focusManualInput();
-  };
-
-  const handleManualInput = (e) => {
-    const nextVal = e.target.value;
-    const prevLen = manualText.length;
-    const added = nextVal.length > prevLen;
-    const deleted = nextVal.length < prevLen;
-    const addedSlice = added ? nextVal.slice(prevLen) : "";
-    const isNewline = added && addedSlice.includes("\n");
-    const lastCh = nextVal.slice(-1);
-
-    lastManualActionRef.current = {
-      type: isNewline ? "return" : deleted ? "back" : "char",
-      ch: lastCh,
-      len: nextVal.length,
-    };
-    setManualText(nextVal);
-  };
-
-  // Sync capsule print-head, T-hammer strike, and carriage return directly with the live manual caret
-  useLayoutEffect(() => {
-    if (!manualMode) return;
-    const paper = paperRef.current;
-    const caret = manualCaretRef.current;
-    const cap = capsuleRef.current;
-    const sheet = manualSheetRef.current;
-    if (sheet) {
-      sheet.scrollTop = sheet.scrollHeight;
-    }
-    if (!paper || !caret || !cap) return;
-
-    const paperRect = paper.getBoundingClientRect();
-    const caretRect = caret.getBoundingClientRect();
-    const railW = Math.max(paperRect.width, 1);
-    const clampEdge = window.innerWidth >= 640 ? 11 : 17;
-    const rawPct = ((caretRect.left - paperRect.left) / railW) * 100;
-    const ratio = Math.min(100 - clampEdge, Math.max(clampEdge, rawPct));
-    const action = lastManualActionRef.current;
-    const wrappedToNewLine =
-      action?.type === "char" && prevManualRatioRef.current - ratio > 18;
-
-    if (action?.type === "return" || action?.type === "clear" || wrappedToNewLine) {
-      triggerCarriageReturn(ratio, true);
-    } else if (action?.type === "init") {
-      triggerCarriageReturn(ratio, true);
-    } else if (action?.type === "char") {
-      cap.classList.remove("is-returning");
-      cap.style.left = `${ratio.toFixed(1)}%`;
-      pulseHammer(/[A-Z.!?]/.test(action.ch), action.len);
-    } else if (action?.type === "back") {
-      cap.classList.remove("is-returning");
-      cap.style.left = `${ratio.toFixed(1)}%`;
-      pulseHammer(false, action.len);
-    } else {
-      cap.style.left = `${ratio.toFixed(1)}%`;
-    }
-
-    prevManualRatioRef.current = ratio;
-    lastManualActionRef.current = null;
-  }, [manualText, manualMode]);
-
-  const clampCapsulePercent = (clientX) => {
-    const railEl = railRef.current;
-    const capEl = capsuleRef.current;
-    if (!railEl || !capEl) return 50;
-    const railRect = railEl.getBoundingClientRect();
-    const railW = Math.max(railRect.width, 1);
-    const capHalf = capEl.offsetWidth / 2;
-    const clampInset = window.innerWidth >= 640 ? 32 : 22;
-    const minPct = ((clampInset + capHalf) / railW) * 100;
-    const maxPct = 100 - minPct;
-    const rawPct = ((clientX - railRect.left) / railW) * 100;
-    return Math.min(maxPct, Math.max(minPct, rawPct));
-  };
-
-  const moveCapsuleToX = (clientX, shouldStrike = true) => {
-    const capEl = capsuleRef.current;
-    if (!capEl) return;
-    const pct = clampCapsulePercent(clientX);
-    capEl.style.left = `${pct.toFixed(2)}%`;
-    if (shouldStrike) pulseHammer();
-  };
-
-  const handleCapsulePointerDown = (e) => {
-    const capEl = capsuleRef.current;
-    if (!capEl) return;
-    e.preventDefault();
-    if (typeof capEl.setPointerCapture === "function") {
-      try {
-        capEl.setPointerCapture(e.pointerId);
-      } catch {
-        // ignore synthetic pointer capture errors
-      }
-    }
-    dragRef.current = {
-      active: true,
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      moved: false,
-      lastStrikeX: e.clientX,
-    };
-    capEl.classList.add("is-dragging");
-  };
-
-  const handleCapsulePointerMove = (e) => {
-    const drag = dragRef.current;
-    const capEl = capsuleRef.current;
-    if (!drag.active || !capEl) return;
-
-    if (!drag.moved && Math.abs(e.clientX - drag.startX) >= 5) {
-      drag.moved = true;
-      // Hand instant manual control to the user if typing was still running
-      if (finishTypingRef.current) finishTypingRef.current(false);
-    }
-
-    if (drag.moved) {
-      const pct = clampCapsulePercent(e.clientX);
-      capEl.style.left = `${pct.toFixed(2)}%`;
-      if (Math.abs(e.clientX - drag.lastStrikeX) >= 18) {
-        drag.lastStrikeX = e.clientX;
-        pulseHammer();
-      }
-    }
-  };
-
-  const handleCapsulePointerEnd = (e) => {
-    const drag = dragRef.current;
-    const capEl = capsuleRef.current;
-    if (!drag.active) return;
-
-    const wasDragged = drag.moved;
-    drag.active = false;
-    drag.pointerId = null;
-
-    if (capEl) {
-      capEl.classList.remove("is-dragging");
-      if (typeof capEl.releasePointerCapture === "function") {
-        try {
-          if (capEl.hasPointerCapture?.(e.pointerId)) {
-            capEl.releasePointerCapture(e.pointerId);
-          }
-        } catch {
-          // ignore
-        }
-      }
-    }
-
-    if (wasDragged) {
-      pulseHammer();
-    } else {
-      // Settings panel is opened strictly via the Settings button; clicking capsule gives a crisp hammer tap
-      pulseHammer();
-    }
-  };
-
-  const handleRailBarClick = (e) => {
-    if (e.target.closest(".ca-tw-capsule")) return;
-    if (finishTypingRef.current) finishTypingRef.current(false);
-    moveCapsuleToX(e.clientX, true);
-  };
-
-  const nudgeCapsule = (deltaPct) => {
-    const capEl = capsuleRef.current;
-    if (!capEl) return;
-    if (finishTypingRef.current) finishTypingRef.current(false);
-    const cur = parseFloat(capEl.style.left || "50");
-    const minPct = window.innerWidth >= 640 ? 11 : 18;
-    const next = Math.min(100 - minPct, Math.max(minPct, cur + deltaPct));
-    capEl.style.left = `${next.toFixed(2)}%`;
-    pulseHammer();
-  };
-
-  // Close floating Settings panel with Escape key
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") onCloseSettings();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [settingsOpen, onCloseSettings]);
-
-  // Restore focus to manual sheet when closing Settings while in Manual Mode
-  useEffect(() => {
-    if (manualMode && !settingsOpen) {
-      focusManualInput();
-    }
-  }, [manualMode, settingsOpen]);
-
-  useEffect(() => {
-    const root = rootRef.current;
-    const paper = paperRef.current;
-    const capsule = capsuleRef.current;
-    if (!root || !paper || !readyToType) return;
-
-    const nodes = Array.from(root.querySelectorAll("[data-tw]"));
-    if (!nodes.length) return;
-
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    let activeCaretNode = null;
-    let finished = false;
-    let rafId = 0;
-    let returnTimer = 0;
-
-    const setPaperPose = (yPx) => {
-      paper.style.setProperty("--paper-y", `${yPx}px`);
-    };
-
-    const finishAll = (recenterCapsule = true) => {
-      if (finished) return;
-      finished = true;
-      cancelAnimationFrame(rafId);
-      clearTimeout(returnTimer);
-      if (activeCaretNode) {
-        activeCaretNode.classList.remove("is-caret");
-        activeCaretNode = null;
-      }
-      nodes.forEach((n) => n.classList.add("is-typed"));
-      setPaperPose(0);
-      if (capsule) {
-        capsule.classList.remove("strike-a", "strike-b", "is-returning");
-        if (recenterCapsule) capsule.style.left = "50%";
-      }
-      setIsDone(true);
-    };
-
-    finishTypingRef.current = finishAll;
-
-    const heroIsOffscreen = () => root.getBoundingClientRect().bottom < 80;
-
-    if (prefersReduced || heroIsOffscreen()) {
-      finishAll(true);
-      return;
-    }
-
-    // Reset cleanly on page load / reload so typing ALWAYS starts from Letter #1 ("T") right at the T-hammer
-    nodes.forEach((n) => n.classList.remove("is-typed", "is-caret"));
-
-    // Measure flat paper & line baselines once with transition paused (zero layout reads during animation)
-    paper.style.transition = "none";
-    setPaperPose(0);
-    const paperRect = paper.getBoundingClientRect();
-    const railWidth = Math.max(paperRect.width, 1);
-    const lineBuckets = [];
-    const meta = nodes.map((n) => {
-      const r = n.getBoundingClientRect();
-      const rawX = (r.left + r.width / 2 - paperRect.left) / railWidth;
-      const clampEdge = window.innerWidth >= 640 ? 11 : 17;
-      const ratio = Math.min(100 - clampEdge, Math.max(clampEdge, rawX * 100));
-      const top = Math.round(r.top);
-      const bottom = Math.round(r.bottom);
-      let lineIdx = lineBuckets.findIndex((b) => Math.abs(b.top - top) <= 14);
-      if (lineIdx === -1) {
-        lineIdx = lineBuckets.length;
-        lineBuckets.push({ top, bottom });
-      } else if (bottom > lineBuckets[lineIdx].bottom) {
-        lineBuckets[lineIdx].bottom = bottom;
-      }
-      const ch = n.textContent || "";
-      const isWordStart = n.previousSibling === null && n.closest(".ca-tw-word") !== null;
-      return { ratio, lineIdx, ch, isWordStart };
-    });
-
-    // Exact vertical paper offset per line so EVERY active line sits right above the T-hammer strike head
-    const lineFeedY = lineBuckets.map((b) =>
-      Math.max(0, Math.round(paperRect.bottom - b.bottom - 34))
-    );
-
-    // Position Line 0 directly at the T-hammer before Letter #1 ("T") strikes
-    setPaperPose(lineFeedY[0] ?? 0);
-    if (capsule) capsule.style.left = `${meta[0].ratio.toFixed(1)}%`;
-    void paper.offsetHeight;
-    paper.style.transition = "";
-
-    // Realistic human mechanical typewriter timing (natural bigram flow, shift hesitation, word breath & carriage return bell)
-    const schedule = [];
-    const lineReturnTimes = new Map();
-    let t = 200;
-    let prevLine = 0;
-    let prevChar = "";
-    nodes.forEach((n, idx) => {
-      const kind = n.getAttribute("data-tw");
-      const inTitle = !!n.closest(".ca-hero-title");
-      const inTagline = !!n.closest(".ca-hero-tagline-hand");
-      const { lineIdx, ch, isWordStart } = meta[idx];
-
-      if (lineIdx > prevLine) {
-        // Two-step mechanical carriage return: brief margin bell beat -> carriage zips left + paper rolls up -> ready beat
-        t += 95;
-        lineReturnTimes.set(idx, t);
-        t += 310;
-        prevLine = lineIdx;
-        prevChar = "";
-      }
-
-      schedule.push(t);
-
-      if (kind === "icon") {
-        t += 185;
-      } else {
-        const base = inTitle ? 66 : inTagline ? 50 : 42;
-        const bigram = (prevChar + ch).toLowerCase();
-        const bigramDelta = FAST_BIGRAMS.has(bigram) ? -10 : 0;
-        const shiftDelta = ch >= "A" && ch <= "Z" ? 42 : 0;
-        const wordDelta = isWordStart && idx > 0 ? 34 : 0;
-        const organicDelta = ((idx * 17) % 5) * 6 - 8;
-        t += Math.max(24, base + bigramDelta + shiftDelta + wordDelta + organicDelta);
-      }
-
-      t += Number(n.getAttribute("data-tw-pause") || 0);
-      prevChar = ch;
-    });
-
-    let cursor = 0;
-    let startTime = 0;
-    let activeLine = 0;
-    let pendingReturnFor = -1;
-
-    const step = (now) => {
-      if (finished) return;
-      if (!startTime) startTime = now;
-      const elapsed = now - startTime;
-
-      // Trigger crisp mechanical carriage return + margin bell BEFORE the first letter of the next line strikes
-      const returnAt = lineReturnTimes.get(cursor);
-      if (returnAt !== undefined && pendingReturnFor !== cursor && elapsed >= returnAt) {
-        pendingReturnFor = cursor;
-        const nextInfo = meta[cursor];
-        activeLine = nextInfo.lineIdx;
-        setPaperPose(lineFeedY[activeLine] ?? 0);
-        if (capsule) {
-          capsule.classList.add("is-returning");
-          capsule.style.left = `${nextInfo.ratio.toFixed(1)}%`;
-          clearTimeout(returnTimer);
-          returnTimer = setTimeout(() => capsule.classList.remove("is-returning"), 290);
-        }
-        if (soundEnabledRef.current && soundRef.current) {
-          soundRef.current.playReturn();
-        }
-      }
-
-      // Advance strictly ONE single letter at a time directly above the moving T-hammer
-      if (cursor < nodes.length && schedule[cursor] <= elapsed) {
-        const node = nodes[cursor];
-        const info = meta[cursor];
-        if (info.lineIdx !== activeLine) {
-          activeLine = info.lineIdx;
-          setPaperPose(lineFeedY[activeLine] ?? 0);
-        }
-        node.classList.add("is-typed");
-        if (node.getAttribute("data-tw") === "char") {
-          if (activeCaretNode) activeCaretNode.classList.remove("is-caret");
-          node.classList.add("is-caret");
-          activeCaretNode = node;
-          if (capsule) {
-            capsule.style.left = `${info.ratio.toFixed(1)}%`;
-            const isHeavy = /[A-Z.!?]/.test(info.ch);
-            pulseHammer(isHeavy, cursor);
-          }
-        } else if (capsule) {
-          capsule.style.left = `${info.ratio.toFixed(1)}%`;
-          pulseHammer(true, cursor);
-        }
-        cursor += 1;
-      }
-
-      if (cursor >= nodes.length) {
-        finishAll(true);
-        return;
-      }
-
-      rafId = requestAnimationFrame(step);
-    };
-
-    const onScrollFastForward = () => {
-      if (heroIsOffscreen()) finishAll(true);
-    };
-
-    window.addEventListener("scroll", onScrollFastForward, { passive: true });
-    rafId = requestAnimationFrame(step);
-
-    return () => {
-      finishTypingRef.current = null;
-      cancelAnimationFrame(rafId);
-      clearTimeout(returnTimer);
-      window.removeEventListener("scroll", onScrollFastForward);
-    };
-  }, [readyToType]);
-
-  const capsuleStyle = {
-    "--cap-color": activeColor.hex,
-    "--cap-dark": activeColor.dark,
-  };
-
-  const railStyle =
-    railMode === "match"
-      ? {
-          "--rail-custom-hi": activeColor.hex,
-          "--rail-custom-lo": activeColor.dark,
-        }
-      : undefined;
-
-  const manualLines = manualText.split("\n");
-
-  return (
-    <div
-      ref={rootRef}
-      className={`ca-tw-stage ${isDone ? "is-done" : ""} ${manualMode ? "is-manual" : ""} ${nightMode ? "is-night" : ""}`}
-    >
-      <div className="ca-tw-3d-shell">
-        <div className="ca-tw-tilt-layer">
-          {/* Fixed Speckled Paper Slot: emerges smoothly UPWARD out of the Capsule & Rail */}
-          <div className="ca-tw-paper-slot">
-            <div
-              ref={paperRef}
-              className={`ca-tw-paper-3d ${manualMode ? "is-manual-sheet" : ""}`}
-              onClick={(e) => {
-                if (!manualMode || e.target.closest(".ca-tw-paper-bar")) return;
-                focusManualInput();
-              }}
-            >
-              {/* Hidden native keyboard input (16px prevents iOS auto-zoom; mounted persistently so mobile tap focuses synchronously) */}
-              <textarea
-                ref={manualInputRef}
-                className="ca-tw-hidden-input"
-                value={manualText}
-                onChange={handleManualInput}
-                onFocus={() => setManualFocused(true)}
-                onBlur={() => setManualFocused(false)}
-                tabIndex={manualMode ? 0 : -1}
-                aria-hidden={!manualMode}
-                aria-label="Manual typewriter sheet input"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="sentences"
-                spellCheck={false}
-              />
-
-              {/* Neat paper-corner mode bar: + Type in portfolio view; Clear + Back in live manual view */}
-              <div className="ca-tw-paper-bar">
-                {!manualMode ? (
-                  <button
-                    type="button"
-                    className="ca-tw-paper-action"
-                    onClick={enterManualMode}
-                    aria-label="Start manual typewriter mode"
-                    title="Type manually letter by letter on this sheet"
-                  >
-                    + Type
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="ca-tw-paper-action"
-                      onClick={clearManualSheet}
-                      disabled={manualText.length === 0}
-                      aria-label="Clear manual sheet"
-                    >
-                      Clear
-                    </button>
-                    <button
-                      type="button"
-                      className="ca-tw-paper-action is-primary"
-                      onClick={exitManualMode}
-                      aria-label="Back to portfolio sheet"
-                    >
-                      ← Back
-                    </button>
-                  </>
-                )}
-              </div>
-
-              {/* Portfolio Hero Copy (kept mounted in DOM so GSAP ScrollTrigger refs & 34px grid snap stay locked) */}
-              <div className={`ca-tw-portfolio-copy ${manualMode ? "is-hidden" : ""}`} aria-hidden={manualMode}>
-                <h1 className="ca-hero-title">
-                  <span className="ca-hero-title-chunk ca-hero-chunk-left">
-                    {renderTypedWords(DEFAULT_HERO_COPY.line1, "h1a", 70)}{" "}
-                    <span className="ca-inline-icon ca-scroll-icon-left">
-                      <span className="ca-tw-icon" data-tw="icon" data-tw-pause="100">
-                        <svg viewBox="0 0 40 40" className="ca-spin-slow" style={{ width: "100%", height: "100%" }}>
-                          <circle cx="20" cy="20" r="18" fill="var(--ca-green)" stroke="var(--ca-ink)" strokeWidth="2.2" />
-                          <circle cx="20" cy="20" r="11" fill="var(--ca-surface)" />
-                          <circle cx="20" cy="20" r="5" fill="var(--ca-green)" />
-                          <circle cx="14" cy="9" r="2.2" fill="var(--ca-ink)" />
-                        </svg>
-                      </span>
-                    </span>
-                  </span>{" "}
-                  <span className="ca-hero-title-chunk ca-hero-chunk-right">
-                    {renderTypedWords(DEFAULT_HERO_COPY.line2, "h1b", 80)}{" "}
-                    <span className="ca-inline-icon ca-scroll-icon-right">
-                      <span className="ca-tw-icon" data-tw="icon" data-tw-pause="160">
-                        <svg viewBox="0 0 40 40" className="ca-spin-slow" style={{ width: "100%", height: "100%" }}>
-                          {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
-                            <ellipse
-                              key={angle}
-                              cx="20"
-                              cy="8"
-                              rx="4.5"
-                              ry="7.5"
-                              fill="var(--ca-magenta)"
-                              transform={`rotate(${angle} 20 20)`}
-                            />
-                          ))}
-                          <circle cx="20" cy="20" r="4" fill="var(--ca-ink)" />
-                        </svg>
-                      </span>
-                    </span>
-                  </span>
-                </h1>
-
-                <p className="ca-hero-bio-text">{renderBioWithHighlights(DEFAULT_HERO_COPY.bio)}</p>
-
-                <p className="ca-hand ca-hero-tagline-hand">
-                  <span className="ca-hero-hl hl-gold">
-                    {renderTypedWords(DEFAULT_HERO_COPY.tagline, "tag")}
-                  </span>{" "}
-                  <span className="ca-tw-icon ca-tw-sparkle" data-tw="icon">✨</span>
-                </p>
-              </div>
-
-              {/* Live Letter-by-Letter Manual Typewriter Sheet */}
-              {manualMode && (
-                <div
-                  ref={manualSheetRef}
-                  className={`ca-tw-manual-sheet ${manualFocused ? "is-focused" : ""}`}
-                  role="region"
-                  aria-label="Live manual typewriter sheet"
-                >
-                  <div className="ca-tw-manual-lines">
-                    {manualLines.map((line, lineIdx) => {
-                      const isLastLine = lineIdx === manualLines.length - 1;
-                      return (
-                        <div
-                          key={`mline-${lineIdx}`}
-                          className={`ca-tw-manual-line ${isLastLine ? "is-active" : ""}`}
-                        >
-                          {renderManualLineTokens(line, lineIdx)}
-                          {isLastLine && (
-                            <span
-                              ref={manualCaretRef}
-                              className="ca-tw-manual-caret"
-                              aria-hidden="true"
-                            />
-                          )}
-                          {isLastLine && manualText.length === 0 && (
-                            <span className="ca-tw-manual-placeholder">
-                              A blank page is waiting. Start typing…
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Minimalist Capsule & Cylindrical Metal Rail (fixed rail, draggable capsule print-head) */}
-          <div
-            ref={railRef}
-            className="ca-tw-rail-assembly"
-            onClick={handleRailBarClick}
-            aria-label="Draggable capsule typewriter rail"
-          >
-            <div
-              className={`ca-tw-rail-bar ${railMode === "match" ? "rail-match" : `rail-${railFinish}`}`}
-              style={railStyle}
-            >
-              <span className="ca-tw-rail-clamp left" aria-hidden="true" />
-              <span className="ca-tw-rail-clamp right" aria-hidden="true" />
-            </div>
-
-            {/* Draggable 3D Capsule Print-Head + T-Hammer + Headlamp Beam */}
-            <div
-              ref={capsuleRef}
-              className={`ca-tw-capsule model-${capsuleModel} surface-${capsuleSurface}`}
-              style={{ ...capsuleStyle, left: "50%" }}
-              onPointerDown={handleCapsulePointerDown}
-              onPointerMove={handleCapsulePointerMove}
-              onPointerUp={handleCapsulePointerEnd}
-              onPointerCancel={handleCapsulePointerEnd}
-              role="slider"
-              tabIndex={0}
-              aria-label="Drag capsule machine left or right along rail"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={50}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowLeft") {
-                  e.preventDefault();
-                  nudgeCapsule(-6);
-                } else if (e.key === "ArrowRight") {
-                  e.preventDefault();
-                  nudgeCapsule(6);
-                }
-              }}
-              title="Drag left or right along rail"
-            >
-              <span className="ca-tw-headlamp-beam" aria-hidden="true" />
-              <span className="ca-tw-t-hammer" aria-hidden="true">
-                <span className="ca-tw-hammer-head" />
-                <span className="ca-tw-hammer-stem" />
-              </span>
-              <span className="ca-tw-capsule-shell" aria-hidden="true">
-                <span className="ca-tw-hammer-slot" />
-                <span className="ca-tw-leds">
-                  <span className="ca-tw-led led-power" />
-                  <span className="ca-tw-led led-strike" />
-                  <span className="ca-tw-led led-return" />
-                </span>
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Unified Floating Settings Sheet (portaled to body so it always renders cleanly above Hero badges/avatars) */}
-      {settingsOpen &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div className="ca-tw-studio-sheet" role="dialog" aria-label="Typewriter settings">
-            <div className="ca-tw-studio-handle" aria-hidden="true" />
-            <div className="ca-tw-studio-header">
-              <h3 className="ca-tw-studio-title">Settings</h3>
-              <button
-                type="button"
-                className="ca-tw-studio-done"
-                onClick={onCloseSettings}
-              >
-                Done
-              </button>
-            </div>
-
-            <div className="ca-tw-seg-tabs is-three">
-              <button
-                type="button"
-                className={`ca-tw-seg-tab ${!nightMode ? "active" : ""}`}
-                onClick={() => {
-                  setNightMode(false);
-                  pulseHammer(false, 1);
-                }}
-              >
-                ☀ Day
-              </button>
-              <button
-                type="button"
-                className={`ca-tw-seg-tab ${nightMode ? "active" : ""}`}
-                onClick={() => {
-                  setNightMode(true);
-                  pulseHammer(false, 2);
-                }}
-              >
-                ☾ Night
-              </button>
-              <button
-                type="button"
-                className={`ca-tw-seg-tab ${soundEnabled ? "active" : ""}`}
-                onClick={() => {
-                  const next = !soundEnabled;
-                  setSoundEnabled(next);
-                  soundEnabledRef.current = next;
-                  if (next && soundRef.current) {
-                    soundRef.current.unlock();
-                    soundRef.current.playKey(true, 7);
-                  }
-                }}
-                aria-pressed={soundEnabled}
-              >
-                {soundEnabled ? "🔊 Sound" : "🔇 Muted"}
-              </button>
-            </div>
-
-            <div className="ca-tw-seg-tabs is-sub">
-              <button
-                type="button"
-                className={`ca-tw-seg-tab ${studioTab === "capsule" ? "active" : ""}`}
-                onClick={() => setStudioTab("capsule")}
-              >
-                Capsule
-              </button>
-              <button
-                type="button"
-                className={`ca-tw-seg-tab ${studioTab === "rail" ? "active" : ""}`}
-                onClick={() => setStudioTab("rail")}
-              >
-                Rail
-              </button>
-            </div>
-
-            {studioTab === "capsule" ? (
-              <div className="ca-tw-studio-body">
-                <div className="ca-tw-studio-label-row">
-                  <span className="ca-tw-studio-label">
-                    {CAPSULE_MODELS.find((m) => m.id === capsuleModel)?.label}
-                  </span>
-                </div>
-                <div className="ca-tw-model-grid">
-                  {CAPSULE_MODELS.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`ca-tw-model-option ${capsuleModel === m.id ? "active" : ""}`}
-                      onClick={() => {
-                        setCapsuleModel(m.id);
-                        pulseHammer();
-                      }}
-                    >
-                      <span className="ca-tw-mini-wrap">
-                        <span
-                          className={`ca-tw-mini-capsule model-${m.id} surface-solid`}
-                          style={
-                            m.id === "classic"
-                              ? capsuleStyle
-                              : m.id === "voxel"
-                                ? { "--cap-color": "#9da3ab", "--cap-dark": "#5f656e" }
-                                : m.id === "volcanic"
-                                  ? { "--cap-color": "#3d4044", "--cap-dark": "#1d1f22" }
-                                  : { "--cap-color": "#9bc2ba", "--cap-dark": "#6c9890" }
-                          }
-                        >
-                          <span className="ca-tw-mini-dots"><i /><i /><i /></span>
-                        </span>
-                      </span>
-                      <span className="ca-tw-option-name">{m.label}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="ca-tw-studio-label-row">
-                  <span className="ca-tw-studio-label">Color</span>
-                  <span className="ca-tw-studio-value">{activeColor.label}</span>
-                </div>
-                <div className="ca-tw-color-grid">
-                  {CAPSULE_COLORS.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className={`ca-tw-color-dot ${capsuleColorId === c.id ? "active" : ""}`}
-                      style={{ "--dot-bg": c.hex, "--dot-dark": c.dark }}
-                      onClick={() => {
-                        setCapsuleColorId(c.id);
-                        setCapsuleSurface("solid");
-                        pulseHammer();
-                      }}
-                      title={c.label}
-                      aria-label={`Color ${c.label}`}
-                    />
-                  ))}
-                </div>
-
-                <div className="ca-tw-studio-label-row">
-                  <span className="ca-tw-studio-label">Surface</span>
-                  <span className="ca-tw-studio-value">
-                    {CAPSULE_SURFACES.find((s) => s.id === capsuleSurface)?.label}
-                  </span>
-                </div>
-                <div className="ca-tw-surface-grid">
-                  {CAPSULE_SURFACES.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className={`ca-tw-surface-option ${capsuleSurface === s.id ? "active" : ""}`}
-                      onClick={() => {
-                        setCapsuleSurface(s.id);
-                        pulseHammer();
-                      }}
-                    >
-                      <span
-                        className={`ca-tw-mini-capsule is-sm model-classic surface-${s.id}`}
-                        style={capsuleStyle}
-                      >
-                        <span className="ca-tw-mini-dots"><i /><i /><i /></span>
-                      </span>
-                      <span className="ca-tw-option-name">{s.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="ca-tw-studio-body">
-                <div className="ca-tw-seg-tabs is-rail-mode">
-                  <button
-                    type="button"
-                    className={`ca-tw-seg-tab ${railMode === "metal" ? "active" : ""}`}
-                    onClick={() => {
-                      setRailMode("metal");
-                      pulseHammer();
-                    }}
-                  >
-                    {railMode === "metal" ? "[x] Metal finish" : "Metal finish"}
-                  </button>
-                  <button
-                    type="button"
-                    className={`ca-tw-seg-tab ${railMode === "match" ? "active" : ""}`}
-                    onClick={() => {
-                      setRailMode("match");
-                      pulseHammer();
-                    }}
-                  >
-                    {railMode === "match" ? "[x] Match capsule" : "Match capsule"}
-                  </button>
-                </div>
-
-                <div className="ca-tw-rail-grid">
-                  {RAIL_FINISHES.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      className={`ca-tw-rail-option ${railMode === "metal" && railFinish === r.id ? "active" : ""}`}
-                      onClick={() => {
-                        setRailMode("metal");
-                        setRailFinish(r.id);
-                        pulseHammer();
-                      }}
-                    >
-                      <span className={`ca-tw-rail-swatch rail-${r.id}`} />
-                      <span className="ca-tw-option-name">{r.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>,
-          document.body
-        )}
-    </div>
-  );
 }
 
 export default function App() {
@@ -3833,7 +2738,6 @@ export default function App() {
   const [isEditingName, setIsEditingName] = useState(false);
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [twSettingsOpen, setTwSettingsOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState(null);
   const [reactionsCount, setReactionsCount] = useState(1);
 
@@ -4094,7 +2998,7 @@ export default function App() {
   useEffect(() => {
     const mm = gsap.matchMedia();
 
-    // Hero typography scroll choreography: kinetic split headline + scroll-coupled icons + pastel highlighter sweep + soft exit
+    // Hero subcopy scroll choreography: pastel highlighter sweep + gentle exit fade alongside ParticleTitle canvas
     mm.add(
       {
         isDesktop: "(min-width: 1024px)",
@@ -4108,42 +3012,12 @@ export default function App() {
         const homeEl = document.getElementById("home");
         if (!homeEl) return;
 
-        const leftChunk = homeEl.querySelector(".ca-hero-chunk-left");
-        const rightChunk = homeEl.querySelector(".ca-hero-chunk-right");
-        const leftIcon = homeEl.querySelector(".ca-scroll-icon-left");
-        const rightIcon = homeEl.querySelector(".ca-scroll-icon-right");
         const hlSpans = homeEl.querySelectorAll(".ca-hero-hl");
         const bioEl = homeEl.querySelector(".ca-hero-bio-text");
         const taglineEl = homeEl.querySelector(".ca-hero-tagline-hand");
 
         const startAtRest = () => `top ${Math.round(homeEl.offsetTop)}px`;
-        const splitDist = isDesktop ? 44 : 14;
 
-        // 1. Fixed paper sheet stays rock-solid; headline chunks glide subtly + icons spin on scroll
-        const kineticTl = gsap.timeline({
-          scrollTrigger: {
-            trigger: homeEl,
-            start: startAtRest,
-            end: "bottom 15%",
-            scrub: 0.65,
-            invalidateOnRefresh: true,
-          },
-        });
-
-        if (leftChunk) {
-          kineticTl.fromTo(leftChunk, { x: 0 }, { x: -splitDist, ease: "none" }, 0);
-        }
-        if (rightChunk) {
-          kineticTl.fromTo(rightChunk, { x: 0 }, { x: splitDist, ease: "none" }, 0);
-        }
-        if (leftIcon) {
-          kineticTl.fromTo(leftIcon, { rotation: 0, scale: 1 }, { rotation: 260, scale: 1.16, ease: "none" }, 0);
-        }
-        if (rightIcon) {
-          kineticTl.fromTo(rightIcon, { rotation: 0, scale: 1 }, { rotation: -260, scale: 1.18, ease: "none" }, 0);
-        }
-
-        // 2. Pastel highlighter sweep across skill phrases + handwritten tagline
         if (hlSpans.length) {
           gsap.fromTo(
             hlSpans,
@@ -4163,8 +3037,7 @@ export default function App() {
           );
         }
 
-        // 3. Gentle depth fade-out once highlights finish and hero exits into #about
-        const fadeTargets = [leftChunk, rightChunk, bioEl, taglineEl].filter(Boolean);
+        const fadeTargets = [bioEl, taglineEl].filter(Boolean);
         if (fadeTargets.length) {
           gsap.fromTo(
             fadeTargets,
@@ -4225,31 +3098,6 @@ export default function App() {
             scrollTrigger: {
               trigger: skillStampsWrap,
               start: "top 88%",
-              toggleActions: "play none none reverse",
-            },
-          }
-        );
-      }
-
-      // Home 02 · WHAT I DO: staggered 4-card rise with subtle scrapbook tilt + CTA button
-      const serviceGrid = document.querySelector("#services .ca-universe-grid");
-      const serviceCards = document.querySelectorAll("#services .ca-universe-card");
-      if (serviceGrid && serviceCards.length) {
-        gsap.fromTo(
-          serviceCards,
-          { y: 54, scale: 0.94, rotation: (i) => (i % 2 === 0 ? -2.2 : 2.2), opacity: 0 },
-          {
-            y: 0,
-            scale: 1,
-            rotation: 0,
-            opacity: 1,
-            duration: 0.72,
-            stagger: 0.11,
-            ease: "power3.out",
-            clearProps: "transform",
-            scrollTrigger: {
-              trigger: serviceGrid,
-              start: "top 86%",
               toggleActions: "play none none reverse",
             },
           }
@@ -4681,30 +3529,6 @@ export default function App() {
               </svg>
             </a>
 
-            {/* Typewriter Settings Button in Homebar (Desktop + Mobile) */}
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                if (currentPage !== "home") {
-                  navigateTo("home");
-                  setTwSettingsOpen(true);
-                } else {
-                  setTwSettingsOpen((v) => !v);
-                }
-              }}
-              className={`ca-settings-nav-btn ca-mono ${twSettingsOpen ? "active" : ""}`}
-              aria-label="Settings"
-              aria-expanded={twSettingsOpen}
-              title="Typewriter Settings (Day/Night, Sound, Capsule, Rail)"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" width="15" height="15" aria-hidden="true">
-                <circle cx="12" cy="12" r="3.2" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
-              <span className="ca-settings-nav-label">Settings</span>
-            </button>
-
             {/* Contact Button (hidden on contact page to match template) */}
             {currentPage !== "contact" && (
               <button
@@ -4789,10 +3613,10 @@ export default function App() {
         <ServicesView navigateTo={navigateTo} />
       ) : currentPage === "contact" ? (
         <ContactView />
-      /* CASE STUDIES ROUTE (COMMENTED OUT FOR NOW):
-      ) : currentPage === "case-studies" ? (
-        <CaseStudiesView onSelectProject={setSelectedProject} navigateTo={navigateTo} />
-      */
+        /* CASE STUDIES ROUTE (COMMENTED OUT FOR NOW):
+        ) : currentPage === "case-studies" ? (
+          <CaseStudiesView onSelectProject={setSelectedProject} navigateTo={navigateTo} />
+        */
       ) : currentPage === "playground" ? (
         <PlaygroundView navigateTo={navigateTo} />
       ) : (
@@ -4977,11 +3801,17 @@ export default function App() {
               </div>
             </div>
 
-            <HeroTypewriterBlock
-              readyToType={heroRevealed && !showSplash}
-              settingsOpen={twSettingsOpen}
-              onCloseSettings={() => setTwSettingsOpen(false)}
-            />
+            <div className="ca-pt-hero-stage">
+              <ParticleTitle
+                text={HERO_SUB_COPY.title}
+                ready={heroRevealed && !showSplash}
+              />
+              <p className="ca-hero-bio-text">{renderBioWithHighlights(HERO_SUB_COPY.bio)}</p>
+              <p className="ca-hand ca-hero-tagline-hand">
+                <span className="ca-hero-hl hl-gold">{HERO_SUB_COPY.tagline}</span>{" "}
+                <span aria-hidden="true">✨</span>
+              </p>
+            </div>
 
             {/* Buttons: Explore What I Do · Let's Connect */}
             <div className="ca-hero-cta-group">
@@ -5352,117 +4182,66 @@ export default function App() {
           </section> */}
 
           {/* ========================================================= */}
-          {/* 02. WHAT I DO (Quick Capabilities Overview) */}
+          {/* 02. WHAT I DO (CardDeal 3D Wind Deal Integration)         */}
           {/* ========================================================= */}
-          <section id="services" className="ca-section-block ca-grid">
-            <div className="ca-section-inner-wide">
-              <div className="ca-section-header-center">
-                <span className="ca-postage-stamp stamp-yellow rot-neg2">
-                  02 · WHAT I DO
-                </span>
-                <h2 className="ca-section-headline" data-grid-snap="">
-                  Different Skills. One Creative Vision.
-                </h2>
-                <svg viewBox="0 0 64 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="ca-wavy-line" style={{ margin: "0.2rem auto 0.5rem" }} aria-hidden="true">
-                  <path d="M3 4c18-3 40-3 58 0" />
-                  <path d="M9 9c14-2.5 32-2.5 46 0" />
-                </svg>
-                <p className="ca-section-lead-desc" data-grid-snap="">
-                  I combine full-stack engineering, cross-platform mobile development, and human-centered design to craft complete digital products that solve real problems.
-                </p>
+          <section id="services" className="ca-services-deal-wrap">
+            <CardDeal
+              cards={HOME_DEAL_CARDS}
+              columns={2}
+              aspect={0.58}
+              radius={20}
+              length={3.2}
+              tint="#748ef5"
+              tintInk="#ffffff"
+              shade="rgba(64, 78, 136, 0.42)"
+              curl={100}
+              headroom={0.18}
+              footroom={0.1}
+              onLayout={() => ScrollTrigger.refresh()}
+            >
+              {/* Soft chromatic veil + scroll-driven atmospheric mix so top & bottom edges dissolve cleanly without grey cutting */}
+              <div className="ca-cd-sky-veil" aria-hidden="true" />
+              <div className="ca-cd-scroll-aura" aria-hidden="true" />
+              <div className="ca-cd-bottom-seal" aria-hidden="true" />
+              <div className="ca-cd-bloom-wrap" aria-hidden="true">
+                <div className="ca-cd-bloom-grad" />
+              </div>
+              <div className="ca-cd-sticky-top-scrim" aria-hidden="true" />
+
+              {/* Compact persistent header strip visible while dealt cards sit in grid */}
+              <div className="ca-cd-eyebrow" aria-hidden="true">
+                <span className="ca-cd-eyebrow-pill ca-mono">02 · WHAT I DO</span>
+                <span className="ca-cd-eyebrow-title">Different Skills. One Creative Vision.</span>
               </div>
 
-              <div className="ca-universe-grid">
-                <div className="ca-universe-card border-blue">
-                  <div>
-                    <div className="ca-universe-icon-badge" style={{ backgroundColor: "var(--ca-surface)" }}>
-                      <img src="/emojis/web-dev.jpg" alt="Web Development" className="ca-emoji-img" />
-                    </div>
-                    <span className="ca-universe-tag ca-mono" style={{ backgroundColor: "var(--ca-blue)", color: "#ffffff" }}>
-                      Full-Stack &amp; Web
-                    </span>
-                    <h3 className="ca-universe-card-title">Web Development</h3>
-                    <p className="ca-universe-card-desc">
-                      Modern, responsive websites and full-stack web applications built with React, Next.js, and scalable APIs.
-                    </p>
-                  </div>
-                  <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1.5px dashed rgba(25,21,16,0.18)" }}>
-                    <span className="ca-mono" style={{ fontSize: "0.74rem", fontWeight: "bold", opacity: 0.8 }}>
-                      React · Next.js · Node · Laravel
-                    </span>
-                  </div>
-                </div>
-
-                <div className="ca-universe-card border-green">
-                  <div>
-                    <div className="ca-universe-icon-badge" style={{ backgroundColor: "var(--ca-surface)" }}>
-                      <img src="/emojis/mobile-app.jpg" alt="Mobile App Development" className="ca-emoji-img" />
-                    </div>
-                    <span className="ca-universe-tag ca-mono" style={{ backgroundColor: "var(--ca-green)", color: "#ffffff" }}>
-                      iOS &amp; Android
-                    </span>
-                    <h3 className="ca-universe-card-title">Mobile App Dev</h3>
-                    <p className="ca-universe-card-desc">
-                      Cross-platform mobile apps with intuitive UX, smooth navigation, and clean architecture using Flutter &amp; Firebase.
-                    </p>
-                  </div>
-                  <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1.5px dashed rgba(25,21,16,0.18)" }}>
-                    <span className="ca-mono" style={{ fontSize: "0.74rem", fontWeight: "bold", opacity: 0.8 }}>
-                      Flutter · Dart · Firebase · BLoC
-                    </span>
-                  </div>
-                </div>
-
-                <div className="ca-universe-card border-yellow">
-                  <div>
-                    <div className="ca-universe-icon-badge" style={{ backgroundColor: "var(--ca-surface)" }}>
-                      <img src="/emojis/uiux-design.jpg" alt="UI/UX Design" className="ca-emoji-img" />
-                    </div>
-                    <span className="ca-universe-tag ca-mono" style={{ backgroundColor: "var(--ca-yellow)", color: "var(--ca-ink)" }}>
-                      Design Systems
-                    </span>
-                    <h3 className="ca-universe-card-title">UI/UX Design</h3>
-                    <p className="ca-universe-card-desc">
-                      User-centered wireframes, interactive prototypes, and component design systems crafted in Figma.
-                    </p>
-                  </div>
-                  <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1.5px dashed rgba(25,21,16,0.18)" }}>
-                    <span className="ca-mono" style={{ fontSize: "0.74rem", fontWeight: "bold", opacity: 0.8 }}>
-                      Figma · Wireframes · Design Tokens
-                    </span>
-                  </div>
-                </div>
-
-                <div className="ca-universe-card border-magenta">
-                  <div>
-                    <div className="ca-universe-icon-badge" style={{ backgroundColor: "var(--ca-surface)" }}>
-                      <img src="/emojis/brand-identity.jpg" alt="Brand Identity" className="ca-emoji-img" />
-                    </div>
-                    <span className="ca-universe-tag ca-mono" style={{ backgroundColor: "var(--ca-magenta)", color: "#ffffff" }}>
-                      Visual Identity
-                    </span>
-                    <h3 className="ca-universe-card-title">Brand Identity</h3>
-                    <p className="ca-universe-card-desc">
-                      Distinctive logos, typography, color palettes, and comprehensive visual systems that build credibility.
-                    </p>
-                  </div>
-                  <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1.5px dashed rgba(25,21,16,0.18)" }}>
-                    <span className="ca-mono" style={{ fontSize: "0.74rem", fontWeight: "bold", opacity: 0.8 }}>
-                      Brand Systems · Typography · Vectors
-                    </span>
-                  </div>
+              {/* Centerpiece Intro Title: lifts, blurs and fades smoothly as Card #1 rises */}
+              <div className="ca-cd-intro">
+                <div className="ca-cd-intro-inner">
+                  <span className="ca-postage-stamp stamp-yellow rot-neg2">
+                    02 · WHAT I DO
+                  </span>
+                  <h2 className="ca-cd-intro-headline">
+                    Different Skills. One Creative Vision.
+                  </h2>
+                  <p className="ca-cd-intro-sub">
+                    I combine full-stack engineering, cross-platform mobile development, and human-centered design to craft complete digital products.
+                  </p>
+                  <span className="ca-cd-intro-hint ca-mono">Scroll to deal cards ↓</span>
                 </div>
               </div>
+            </CardDeal>
 
-              <div style={{ textAlign: "center", marginTop: "2.25rem" }}>
-                <button
-                  onClick={() => navigateTo("services")}
-                  className="ca-hero-cta ca-mono"
-                >
-                  <span className="ca-cta-icon-box">✦</span>
-                  Explore Full Tech Stack, Process &amp; Active Builds ↗
-                </button>
-              </div>
+            <div className="ca-cd-outro ca-grid">
+              <p className="ca-cd-outro-note">
+                All Dealt. <span className="ca-cd-outro-mute">Point across the grid or inspect the stack.</span>
+              </p>
+              <button
+                onClick={() => navigateTo("services")}
+                className="ca-hero-cta ca-mono"
+              >
+                <span className="ca-cta-icon-box">✦</span>
+                Explore Full Tech Stack, Process &amp; Active Builds ↗
+              </button>
             </div>
           </section>
 
