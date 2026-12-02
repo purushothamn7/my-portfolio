@@ -3019,22 +3019,37 @@ export default function App() {
         const startAtRest = () => `top ${Math.round(homeEl.offsetTop)}px`;
 
         if (hlSpans.length) {
-          gsap.fromTo(
-            hlSpans,
-            { backgroundSize: "0% 44%" },
-            {
-              backgroundSize: "100% 44%",
-              stagger: 0.14,
-              ease: "none",
-              scrollTrigger: {
-                trigger: homeEl,
-                start: startAtRest,
-                end: () => `+=${isDesktop ? 320 : 250}`,
-                scrub: 0.45,
-                invalidateOnRefresh: true,
-              },
-            }
-          );
+          if (isDesktop) {
+            gsap.fromTo(
+              hlSpans,
+              { backgroundSize: "0% 44%" },
+              {
+                backgroundSize: "100% 44%",
+                stagger: 0.14,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: homeEl,
+                  start: startAtRest,
+                  end: "+=320",
+                  scrub: 0.45,
+                  invalidateOnRefresh: true,
+                },
+              }
+            );
+          } else {
+            // One-shot sweep on touch mobile avoids per-scroll background repaints alongside ParticleTitle canvas
+            gsap.fromTo(
+              hlSpans,
+              { backgroundSize: "0% 44%" },
+              {
+                backgroundSize: "100% 44%",
+                duration: 0.55,
+                stagger: 0.09,
+                ease: "power2.out",
+                delay: 0.35,
+              }
+            );
+          }
         }
 
         const fadeTargets = [bioEl, taglineEl].filter(Boolean);

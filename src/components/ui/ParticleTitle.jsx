@@ -142,17 +142,15 @@ function plan(mode, p, W, H) {
   }
 }
 
-function bowAt(a, b, bend, t) {
+function bowAt(ax, ay, bx, by, bend, t, outPt) {
   const e = ease(t);
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
+  const dx = bx - ax;
+  const dy = by - ay;
   const L = Math.hypot(dx, dy) || 1;
   const bow = Math.sin(e * Math.PI) * bend;
-  return [
-    mix(a[0], b[0], e) + (-dy / L) * bow,
-    mix(a[1], b[1], e) + (dx / L) * bow,
-    e,
-  ];
+  outPt[0] = mix(ax, bx, e) + (-dy / L) * bow;
+  outPt[1] = mix(ay, by, e) + (dx / L) * bow;
+  outPt[2] = e;
 }
 
 const rgbStr = (a, b, t) => {
@@ -213,16 +211,19 @@ function createScrollParticleEngine(cv, wrap, text, pal, getScrollTarget) {
     const r = createRng((Math.random() * 1e9) | 0);
     for (const p of parts) {
       const q = sampleFieldPoint(pal, r, field, box);
+      const pl = plan(mode, p, W, H);
       p.fx = q.x;
       p.fy = q.y;
       p.fc = q.c;
+      p.delay = pl.delay;
+      p.bend = pl.bend;
     }
   };
 
   const build = () => {
     W = Math.max(1, cv.clientWidth);
     H = Math.max(1, cv.clientHeight);
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(W < 640 ? 1.5 : 2, window.devicePixelRatio || 1);
     cv.width = Math.max(1, Math.round(W * dpr));
     cv.height = Math.max(1, Math.round(H * dpr));
     textCv.width = cv.width;
@@ -277,7 +278,8 @@ function createScrollParticleEngine(cv, wrap, text, pal, getScrollTarget) {
     );
     const d = o.getImageData(0, 0, cv.width, cv.height).data;
 
-    let cs = Math.max(2, Math.round(3 * dpr));
+    const maxPts = W < 640 ? 780 : 2400;
+    let cs = Math.max(2, Math.round((W < 640 ? 4.2 : 3) * dpr));
     let pts = [];
     for (;;) {
       pts = [];
@@ -297,7 +299,7 @@ function createScrollParticleEngine(cv, wrap, text, pal, getScrollTarget) {
           if (hit) pts.push([x, y, w, h, 0, 0]);
         }
       }
-      if (pts.length <= 2400) break;
+      if (pts.length <= maxPts) break;
       cs += 1;
     }
 
@@ -332,6 +334,7 @@ function createScrollParticleEngine(cv, wrap, text, pal, getScrollTarget) {
         fx: 0,
         fy: 0,
         fc: [0, 0, 0],
+        delay: 0,
         lt: 0,
         bend: 0,
         pa: 0,
@@ -364,10 +367,8 @@ function createScrollParticleEngine(cv, wrap, text, pal, getScrollTarget) {
     ctx.clearRect(0, 0, cv.width, cv.height);
 
     for (const p of parts) {
-      const pl = plan(mode, p, W, H);
-      const lt = clamp((prog - pl.delay * 0.42) / 0.58);
+      const lt = clamp((prog - p.delay * 0.42) / 0.58);
       p.lt = lt;
-      p.bend = pl.bend;
       p.pa = out ? 1 - smooth(lt / 0.22) : smooth((lt - 0.78) / 0.22);
       if (p.pa <= 0.002) continue;
       ctx.globalAlpha = p.pa;
@@ -375,12 +376,15 @@ function createScrollParticleEngine(cv, wrap, text, pal, getScrollTarget) {
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const q = [0, 0, 0];
     for (const p of parts) {
       const lt = p.lt;
       if (lt <= 0 || lt >= 1) continue;
-      const a = out ? [p.hx, p.hy] : [p.fx, p.fy];
-      const b = out ? [p.fx, p.fy] : [p.hx, p.hy];
-      const q = bowAt(a, b, out ? p.bend : -p.bend, lt);
+      if (out) {
+        bowAt(p.hx, p.hy, p.fx, p.fy, p.bend, lt, q);
+      } else {
+        bowAt(p.fx, p.fy, p.hx, p.hy, -p.bend, lt, q);
+      }
       const e = out ? q[2] : 1 - q[2];
       let alpha = 0.22 + 0.78 * (1 - smooth((e - 0.5) / 0.5));
       alpha *= out
@@ -421,7 +425,7 @@ function createScrollParticleEngine(cv, wrap, text, pal, getScrollTarget) {
       return;
     }
 
-    curProg += (targetProg - curProg) * (1 - Math.exp(-dt * 11));
+    curProg += (targetProg - curProg) * (1 - Math.exp(-dt * (W < 640 ? 15 : 11)));
     if (Math.abs(targetProg - curProg) < 0.0008) {
       curProg = targetProg;
     }

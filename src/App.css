@@ -7592,7 +7592,7 @@
   }
 
   .ca-connect-link-action {
-    font-size: 0.65rem;
+    font-size: 0.61rem;
     max-width: 100%;
     overflow-wrap: anywhere;
     text-align: center;
@@ -7752,6 +7752,7 @@
 .ca-cd-section {
   position: relative;
   width: 100%;
+  touch-action: pan-y;
 }
 
 .ca-cd-panel {
@@ -7762,6 +7763,7 @@
   width: 100%;
   overflow: hidden;
   color: var(--ca-ink);
+  touch-action: pan-y;
 }
 
 .ca-cd-sky-veil {
@@ -7884,7 +7886,7 @@
   gap: 0.65rem;
   max-width: calc(100vw - 32px);
   white-space: nowrap;
-  opacity: calc(clamp(0, (var(--p, 0) - 0.08) * 9, 1) * clamp(0, 1 - var(--pan, 0) / 72, 1));
+  opacity: calc(clamp(0, (var(--p, 0) - 0.08) * 9, 1) * (1 - clamp(0, (var(--pan, 0) - 32) / 48, 1)));
 }
 
 .ca-cd-eyebrow-pill {
@@ -7987,12 +7989,14 @@
   left: 0;
   will-change: transform;
   transform-style: preserve-3d;
+  contain: layout style;
 }
 
 .ca-cd-strips {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
+  contain: layout style;
 }
 
 .ca-cd-strip {
@@ -8192,8 +8196,8 @@
 
 @media (max-width: 640px) {
   .ca-cd-eyebrow {
-    top: 58px;
-    gap: 0.45rem;
+    top: 55px;
+    gap: 0.42rem;
   }
 
   .ca-cd-eyebrow-pill {
@@ -8202,16 +8206,68 @@
   }
 
   .ca-cd-eyebrow-title {
-    font-size: 1.05rem;
+    font-size: 1.02rem;
+  }
+
+  .ca-cd-intro-inner {
+    filter: none;
+    will-change: transform, opacity;
   }
 
   .ca-cd-intro-headline {
     font-size: clamp(2.05rem, 9.5vw, 2.8rem);
   }
 
+  .ca-deal-card-inner {
+    padding: 3.8cqw 4.8cqw;
+  }
+
+  .ca-deal-card-meta {
+    gap: 2.2cqw;
+    margin-bottom: 1.6cqw;
+  }
+
+  .ca-deal-icon-badge {
+    width: 8.6cqw;
+    height: 8.6cqw;
+    border-radius: 1.8cqw;
+  }
+
+  .ca-deal-tag {
+    font-size: 2.6cqw;
+    padding: 0.55cqw 1.45cqw;
+  }
+
+  .ca-deal-card-title {
+    font-size: 6.4cqw;
+    margin-bottom: 1.2cqw;
+  }
+
+  .ca-deal-card-desc {
+    font-size: 3.35cqw;
+    line-height: 1.28;
+    max-width: 96%;
+  }
+
+  .ca-deal-card-foot {
+    padding-top: 1.6cqw;
+  }
+
+  .ca-deal-stack {
+    font-size: 2.75cqw;
+  }
+
   .ca-cd-outro {
     padding: 1.5rem 1rem 2rem;
     gap: 1rem;
+  }
+
+  .ca-cd-outro .ca-hero-cta {
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    padding: 0.42rem 0.85rem 0.42rem 0.42rem;
+    max-width: calc(100vw - 2rem);
+    justify-content: center;
   }
 }
 

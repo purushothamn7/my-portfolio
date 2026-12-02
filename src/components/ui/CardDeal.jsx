@@ -1,7 +1,5 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
-const SEG = 24; // strips per card so the 3D bend reads as one smooth curve
-const HALF = SEG / 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t) => t * t * (3 - 2 * t);
 
@@ -48,8 +46,9 @@ function Face({ card }) {
   );
 }
 
-function Strip({ card, side, k }) {
-  const a = side > 0 ? 0.5 + k / SEG : 0.5 - (k + 1) / SEG;
+function Strip({ card, side, k, seg }) {
+  const half = seg / 2;
+  const a = side > 0 ? 0.5 + k / seg : 0.5 - (k + 1) / seg;
   const turn =
     side > 0
       ? `rotateY(calc(var(--r) * ${k === 0 ? 0.5 : 1}deg))`
@@ -59,7 +58,7 @@ function Strip({ card, side, k }) {
     <div
       className="ca-cd-strip"
       style={{
-        width: k === 0 ? `${100 / SEG}%` : "100%",
+        width: k === 0 ? `${100 / seg}%` : "100%",
         ...(side > 0
           ? { left: k === 0 ? "50%" : "100%", transformOrigin: "0 50%" }
           : { right: k === 0 ? "50%" : "100%", transformOrigin: "100% 50%" }),
@@ -71,8 +70,8 @@ function Strip({ card, side, k }) {
           <div
             className="ca-cd-strip-slice"
             style={{
-              left: `${(-a * SEG * 100).toFixed(3)}%`,
-              width: `${SEG * 100}%`,
+              left: `${(-a * seg * 100).toFixed(3)}%`,
+              width: `${seg * 100}%`,
               borderRadius: "var(--radius)",
             }}
           >
@@ -80,9 +79,9 @@ function Strip({ card, side, k }) {
           </div>
         </div>
       </div>
-      {k + 1 < HALF && (
+      {k + 1 < half && (
         <div className="ca-cd-strip-next">
-          <Strip card={card} side={side} k={k + 1} />
+          <Strip card={card} side={side} k={k + 1} seg={seg} />
         </div>
       )}
     </div>
@@ -111,6 +110,9 @@ export function CardDeal({
 }) {
   const sectionRef = useRef(null);
   const panelRef = useRef(null);
+  const [seg, setSeg] = useState(() =>
+    typeof window !== "undefined" && window.innerWidth < 640 ? 6 : 24
+  );
   const settingsRef = useRef({
     columns,
     aspect,
@@ -120,6 +122,15 @@ export function CardDeal({
     footroom,
     onLayout,
   });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const sync = () => setSeg(mq.matches ? 6 : 24);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     settingsRef.current = {
@@ -151,34 +162,43 @@ export function CardDeal({
     let Exit = -1;
     let W = 0;
     let H = 0;
+    let phone = false;
     let size = { w: 0, h: 0 };
     let grid = [];
     let overflow = 0;
     let side = [];
     let box = { x: 0, y: 0, w: 0, h: 0 };
     const glow = { x: 0, y: 0, tx: 0, ty: 0 };
+    const halfSeg = seg / 2;
+    const prevSettled = new Array(n).fill(false);
 
     const layout = () => {
-      W = pane.clientWidth;
-      H = pane.clientHeight;
+      const nextW = pane.clientWidth;
+      const nextH = pane.clientHeight;
+      if (nextW === W && Math.abs(nextH - H) < 2 && box.w > 0) return;
+      W = nextW;
+      H = nextH;
       const cfg = settingsRef.current;
-      const phone = W < 640;
+      phone = W < 640;
       const cols = phone ? 1 : Math.min(cfg.columns, n || 1);
       const rows = Math.ceil(n / cols);
-      const gap = phone ? 14 : Math.min(22, Math.max(12, W * 0.015));
-      const availW = Math.min(W * 0.9, 1080);
-      const availH = H * (1 - cfg.headroom - cfg.footroom);
+      const gap = phone ? 10 : Math.min(22, Math.max(12, W * 0.015));
+      const availW = Math.min(W * (phone ? 0.92 : 0.9), 1080);
+      const hr = phone ? 0.135 : cfg.headroom;
+      const fr = phone ? 0.035 : cfg.footroom;
+      const effAspect = phone ? Math.min(cfg.aspect, 0.485) : cfg.aspect;
+      const availH = H * (1 - hr - fr);
       const w = phone
         ? Math.min(availW, 500)
         : Math.min(
             (availW - gap * (cols - 1)) / cols,
-            (availH - gap * (rows - 1)) / rows / cfg.aspect
+            (availH - gap * (rows - 1)) / rows / effAspect
           );
-      size = { w, h: w * cfg.aspect };
+      size = { w, h: w * effAspect };
       const totalW = cols * w + (cols - 1) * gap;
       const totalH = rows * size.h + (rows - 1) * gap;
       overflow = Math.max(0, totalH - availH);
-      const top = H * cfg.headroom + Math.max(0, (availH - totalH) / 2) - H / 2;
+      const top = H * hr + Math.max(0, (availH - totalH) / 2) - H / 2;
 
       side = els.map((_, i) =>
         cols === 1 ? (i % 2 ? 1 : -1) : i % cols < cols / 2 ? -1 : 1
@@ -198,7 +218,8 @@ export function CardDeal({
         el.style.margin = `${-size.h / 2}px 0 0 ${-w / 2}px`;
       });
       pane.style.perspective = `${Math.max(900, W * 1.1)}px`;
-      sec.style.height = `calc(${cfg.length} * 100svh + ${Math.round(overflow * 1.6)}px)`;
+      const effLength = phone ? Math.min(cfg.length, 2.35) : cfg.length;
+      sec.style.height = `calc(${effLength} * 100svh + ${Math.round(overflow * (phone ? 1.2 : 1.6))}px)`;
       if (typeof cfg.onLayout === "function") cfg.onLayout();
     };
 
@@ -220,8 +241,8 @@ export function CardDeal({
       const exitTarget = reduced
         ? 1
         : clamp(1 - (rect.bottom - 0.92 * H) / Math.max(1, 0.33 * H));
-      const damp = 1 - Math.exp(-dt * 7);
-      const dampEdge = 1 - Math.exp(-dt * 9);
+      const damp = 1 - Math.exp(-dt * (phone ? 13 : 8));
+      const dampEdge = 1 - Math.exp(-dt * (phone ? 14 : 9));
       P = P < 0 ? target : P + (target - P) * damp;
       Enter = Enter < 0 ? enterTarget : Enter + (enterTarget - Enter) * dampEdge;
       Exit = Exit < 0 ? exitTarget : Exit + (exitTarget - Exit) * dampEdge;
@@ -244,6 +265,11 @@ export function CardDeal({
         const s = side[i];
         const run = reduced ? 9 : (P - START - i * STEP) / FLIGHT;
         const t = clamp(run);
+        if (t <= 0) {
+          if (el.style.visibility !== "hidden") el.style.visibility = "hidden";
+          prevSettled[i] = false;
+          return;
+        }
         const e = 1 - (1 - t) ** 1.45;
         const u = 1 - e;
         const from = {
@@ -260,29 +286,33 @@ export function CardDeal({
         const rz = -s * 58 * v ** 1.2;
 
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`;
-        el.style.visibility = t <= 0 ? "hidden" : "visible";
+        if (el.style.visibility !== "visible") el.style.visibility = "visible";
 
         const bend = reduced ? 0 : curCurl * (1 - t) ** 1.2;
-        const inner = bend / HALF;
-        const outer = (bend * 0.08) / HALF;
         const flat = bend < 0.25;
-        el.children[0].style.visibility = flat ? "hidden" : "";
-        el.children[1].style.visibility = flat ? "" : "hidden";
-        el.style.setProperty("--r", (s < 0 ? inner : outer).toFixed(3));
-        el.style.setProperty("--l", (s < 0 ? outer : inner).toFixed(3));
-        const face =
-          Math.cos((ry * Math.PI) / 180) * Math.cos((rx * Math.PI) / 180);
-        el.style.setProperty("--sh", (0.35 * (1 - face * face)).toFixed(3));
-        const edge = Math.min(0.32, bend / 320).toFixed(3);
-        el.style.setProperty("--edge-r", s < 0 ? edge : "0");
-        el.style.setProperty("--edge-l", s < 0 ? "0" : edge);
-        el.style.setProperty(
-          "--fill",
-          (reduced
-            ? 0
-            : smooth(clamp(t / 0.55)) * (1 - smooth(clamp((run - 0.95) / 0.4)))
-          ).toFixed(3)
-        );
+        const fill = reduced
+          ? 0
+          : smooth(clamp(t / 0.55)) * (1 - smooth(clamp((run - 0.95) / 0.4)));
+        const settledNow = flat && fill <= 0.001 && t >= 1;
+
+        if (!settledNow || !prevSettled[i]) {
+          const inner = bend / halfSeg;
+          const outer = (bend * 0.08) / halfSeg;
+          el.children[0].style.visibility = flat ? "hidden" : "";
+          el.children[1].style.visibility = flat ? "" : "hidden";
+          if (!flat) {
+            el.style.setProperty("--r", (s < 0 ? inner : outer).toFixed(3));
+            el.style.setProperty("--l", (s < 0 ? outer : inner).toFixed(3));
+            const face =
+              Math.cos((ry * Math.PI) / 180) * Math.cos((rx * Math.PI) / 180);
+            el.style.setProperty("--sh", (0.35 * (1 - face * face)).toFixed(3));
+            const edge = Math.min(0.32, bend / 320).toFixed(3);
+            el.style.setProperty("--edge-r", s < 0 ? edge : "0");
+            el.style.setProperty("--edge-l", s < 0 ? "0" : edge);
+          }
+          el.style.setProperty("--fill", fill.toFixed(3));
+          prevSettled[i] = settledNow;
+        }
         landed += smooth(clamp((t - 0.6) / 0.4)) / n;
       });
       pane.style.setProperty("--form", landed.toFixed(3));
@@ -333,6 +363,7 @@ export function CardDeal({
     wake();
 
     const onMove = (e) => {
+      if (e.pointerType === "touch") return;
       const b = pane.getBoundingClientRect();
       glow.tx = e.clientX - b.left - b.width / 2;
       glow.ty = e.clientY - b.top - b.height / 2;
@@ -355,13 +386,13 @@ export function CardDeal({
       pane.removeEventListener("pointermove", onMove);
       pane.removeEventListener("pointerleave", onLeave);
     };
-  }, [cards.length]);
+  }, [cards.length, seg]);
 
   return (
     <section
       ref={sectionRef}
       className={`ca-cd-section ${className}`}
-      style={{ height: `calc(${length} * 100svh)` }}
+      style={{ height: `calc(${seg < 24 ? Math.min(length, 2.35) : length} * 100svh)` }}
     >
       <div
         ref={panelRef}
@@ -399,8 +430,8 @@ export function CardDeal({
               style={{ visibility: "hidden" }}
             >
               <div data-strips="" className="ca-cd-strips">
-                <Strip card={card} side={1} k={0} />
-                <Strip card={card} side={-1} k={0} />
+                <Strip card={card} side={1} k={0} seg={seg} />
+                <Strip card={card} side={-1} k={0} seg={seg} />
               </div>
               <div
                 data-flat=""
