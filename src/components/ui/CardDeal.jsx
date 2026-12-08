@@ -218,7 +218,7 @@ export function CardDeal({
         el.style.margin = `${-size.h / 2}px 0 0 ${-w / 2}px`;
       });
       pane.style.perspective = `${Math.max(900, W * 1.1)}px`;
-      const effLength = phone ? Math.min(cfg.length, 2.35) : cfg.length;
+      const effLength = phone ? Math.min(cfg.length, 2.85) : cfg.length;
       sec.style.height = `calc(${effLength} * 100svh + ${Math.round(overflow * (phone ? 1.2 : 1.6))}px)`;
       if (typeof cfg.onLayout === "function") cfg.onLayout();
     };
@@ -344,6 +344,17 @@ export function CardDeal({
       raf = requestAnimationFrame(frame);
     };
 
+    const onScrollWake = () => {
+      // Fallback visibility check so mobile anchor jumps or fast swipes never stall waiting for IntersectionObserver
+      if (!visible) {
+        const r = sec.getBoundingClientRect();
+        if (r.bottom > -280 && r.top < window.innerHeight + 280) {
+          visible = true;
+        }
+      }
+      wake();
+    };
+
     const io = new IntersectionObserver(
       ([e]) => {
         visible = e.isIntersecting;
@@ -352,7 +363,7 @@ export function CardDeal({
       { rootMargin: "280px" }
     );
     io.observe(sec);
-    window.addEventListener("scroll", wake, { passive: true });
+    window.addEventListener("scroll", onScrollWake, { passive: true });
 
     layout();
     const ro = new ResizeObserver(() => {
@@ -381,7 +392,7 @@ export function CardDeal({
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
-      window.removeEventListener("scroll", wake);
+      window.removeEventListener("scroll", onScrollWake);
       ro.disconnect();
       pane.removeEventListener("pointermove", onMove);
       pane.removeEventListener("pointerleave", onLeave);
@@ -392,7 +403,7 @@ export function CardDeal({
     <section
       ref={sectionRef}
       className={`ca-cd-section ${className}`}
-      style={{ height: `calc(${seg < 24 ? Math.min(length, 2.35) : length} * 100svh)` }}
+      style={{ height: `calc(${seg < 24 ? Math.min(length, 2.85) : length} * 100svh)` }}
     >
       <div
         ref={panelRef}

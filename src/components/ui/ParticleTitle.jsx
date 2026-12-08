@@ -491,9 +491,14 @@ function createScrollParticleEngine(cv, wrap, text, pal, getScrollTarget) {
       cancelAnimationFrame(raf);
       raf = 0;
       build();
-      targetProg = clamp(getScrollTarget());
-      curProg = targetProg;
-      renderState(curProg, true);
+      if (introActive) {
+        then = performance.now();
+        wake();
+      } else {
+        targetProg = clamp(getScrollTarget());
+        curProg = targetProg;
+        renderState(curProg, true);
+      }
     },
     destroy() {
       destroyed = true;
@@ -567,8 +572,11 @@ export function ParticleTitle({
     const wrap = wrapRef.current;
     if (reduce || !cv || !wrap || !ready) return undefined;
 
-    const restBottom = wrap.getBoundingClientRect().bottom + window.scrollY;
-    const travelDist = Math.min(480, Math.max(260, restBottom - 56));
+    const measureTravel = () => {
+      const restBottom = wrap.getBoundingClientRect().bottom + window.scrollY;
+      return Math.min(480, Math.max(220, restBottom - 56));
+    };
+    let travelDist = measureTravel();
     const getScrollTarget = () => clamp(window.scrollY / travelDist);
 
     const engine = createScrollParticleEngine(
@@ -584,7 +592,13 @@ export function ParticleTitle({
     let size = `${cv.clientWidth}x${cv.clientHeight}`;
 
     const sync = () => engine.setActive(visible && !document.hidden);
-    const onScroll = () => engine.onScroll();
+    const onScroll = () => {
+      if (!visible && window.scrollY <= travelDist + 160) {
+        visible = true;
+        sync();
+      }
+      engine.onScroll();
+    };
 
     const io = new IntersectionObserver(
       (entries) => {
@@ -601,7 +615,10 @@ export function ParticleTitle({
       if (next === size) return;
       size = next;
       clearTimeout(rz);
-      rz = window.setTimeout(() => engine.resize(), 180);
+      rz = window.setTimeout(() => {
+        travelDist = measureTravel();
+        engine.resize();
+      }, 180);
     });
     ro.observe(cv);
 
