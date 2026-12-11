@@ -128,8 +128,12 @@ export function CardDeal({
     const mq = window.matchMedia("(max-width: 639px)");
     const sync = () => setSeg(mq.matches ? 6 : 24);
     sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
+    if (mq.addEventListener) mq.addEventListener("change", sync);
+    else mq.addListener(sync);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener("change", sync);
+      else mq.removeListener(sync);
+    };
   }, []);
 
   useEffect(() => {
@@ -175,6 +179,7 @@ export function CardDeal({
     const layout = () => {
       const nextW = pane.clientWidth;
       const nextH = pane.clientHeight;
+      if (nextW <= 0 || nextH <= 0) return;
       if (nextW === W && Math.abs(nextH - H) < 2 && box.w > 0) return;
       W = nextW;
       H = nextH;
@@ -219,7 +224,8 @@ export function CardDeal({
       });
       pane.style.perspective = `${Math.max(900, W * 1.1)}px`;
       const effLength = phone ? Math.min(cfg.length, 2.85) : cfg.length;
-      sec.style.height = `calc(${effLength} * 100svh + ${Math.round(overflow * (phone ? 1.2 : 1.6))}px)`;
+      // Use computed pixels instead of 100svh so older mobile WebViews lacking svh preserve full scroll travel
+      sec.style.height = `${Math.round(effLength * H + overflow * (phone ? 1.2 : 1.6))}px`;
       if (typeof cfg.onLayout === "function") cfg.onLayout();
     };
 
@@ -403,7 +409,7 @@ export function CardDeal({
     <section
       ref={sectionRef}
       className={`ca-cd-section ${className}`}
-      style={{ height: `calc(${seg < 24 ? Math.min(length, 2.85) : length} * 100svh)` }}
+      style={{ height: `calc(${seg < 24 ? Math.min(length, 2.85) : length} * 100vh)` }}
     >
       <div
         ref={panelRef}

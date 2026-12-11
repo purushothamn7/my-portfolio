@@ -290,7 +290,7 @@ function createScrollParticleEngine(cv, wrap, text, pal, getScrollTarget) {
           let hit = false;
           for (let yy = y; yy < y + h && !hit; yy++) {
             for (let xx = x; xx < x + w; xx++) {
-              if (d[(yy * cv.width + xx) * 4 + 3] > 0) {
+              if (d[(yy * cv.width + xx) * 4 + 3] > 20) {
                 hit = true;
                 break;
               }
@@ -519,8 +519,12 @@ function usePrefersReducedMotion() {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const on = () => setReduce(mq.matches);
     on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
+    if (mq.addEventListener) mq.addEventListener("change", on);
+    else mq.addListener(on);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener("change", on);
+      else mq.removeListener(on);
+    };
   }, []);
   return reduce;
 }
@@ -572,12 +576,14 @@ export function ParticleTitle({
     const wrap = wrapRef.current;
     if (reduce || !cv || !wrap || !ready) return undefined;
 
+    const getScrollY = () =>
+      window.scrollY ?? window.pageYOffset ?? document.documentElement.scrollTop ?? 0;
     const measureTravel = () => {
-      const restBottom = wrap.getBoundingClientRect().bottom + window.scrollY;
+      const restBottom = wrap.getBoundingClientRect().bottom + getScrollY();
       return Math.min(480, Math.max(220, restBottom - 56));
     };
     let travelDist = measureTravel();
-    const getScrollTarget = () => clamp(window.scrollY / travelDist);
+    const getScrollTarget = () => clamp(getScrollY() / travelDist);
 
     const engine = createScrollParticleEngine(
       cv,
@@ -593,7 +599,7 @@ export function ParticleTitle({
 
     const sync = () => engine.setActive(visible && !document.hidden);
     const onScroll = () => {
-      if (!visible && window.scrollY <= travelDist + 160) {
+      if (!visible && getScrollY() <= travelDist + 160) {
         visible = true;
         sync();
       }

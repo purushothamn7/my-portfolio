@@ -8266,6 +8266,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ca-cd-eyebrow {
+    opacity: 1;
+  }
+
   .ca-cd-intro-inner {
     opacity: 0;
     transform: none;
