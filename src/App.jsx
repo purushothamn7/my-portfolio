@@ -4207,7 +4207,7 @@ export default function App() {
               tint="#748ef5"
               tintInk="#ffffff"
               shade="rgba(64, 78, 136, 0.42)"
-              curl={100}
+              curl={120}
               headroom={0.18}
               footroom={0.1}
               onLayout={() => ScrollTrigger.refresh()}

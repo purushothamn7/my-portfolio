@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -7,10 +7,97 @@ if (typeof window !== "undefined") {
   ScrollTrigger.config({ ignoreMobileResize: true });
 }
 
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+
+function Face({ card }) {
+  return (
+    <>
+      <div className="ca-cd-layer">{card.content}</div>
+      {/* Same face filled with periwinkle/cobalt accent tint, masked from top-right corner as card folds & opens */}
+      <div
+        className="ca-cd-layer ca-cd-layer-lit"
+        style={{
+          "--deal-bg": "var(--tint)",
+          "--deal-ink": "var(--tint-ink)",
+          "--deal-mute": "color-mix(in srgb, var(--tint-ink) 78%, transparent)",
+          "--deal-border": "color-mix(in srgb, var(--tint-ink) 28%, transparent)",
+          "--deal-badge-bg": "rgba(255, 255, 255, 0.96)",
+          maskImage:
+            "radial-gradient(circle at 100% 0%, #000 calc(var(--fill) * 150% - 40%), transparent calc(var(--fill) * 150%))",
+          WebkitMaskImage:
+            "radial-gradient(circle at 100% 0%, #000 calc(var(--fill) * 150% - 40%), transparent calc(var(--fill) * 150%))",
+        }}
+      >
+        {card.content}
+      </div>
+      <span
+        className="ca-cd-shade"
+        style={{ background: "var(--shade)", opacity: "var(--sh)" }}
+      />
+      <span
+        className="ca-cd-shade"
+        style={{
+          background: "linear-gradient(270deg, var(--shade), transparent 45%)",
+          opacity: "var(--edge-r)",
+        }}
+      />
+      <span
+        className="ca-cd-shade"
+        style={{
+          background: "linear-gradient(90deg, var(--shade), transparent 45%)",
+          opacity: "var(--edge-l)",
+        }}
+      />
+    </>
+  );
+}
+
+function Strip({ card, side, k, seg }) {
+  const half = seg / 2;
+  const a = side > 0 ? 0.5 + k / seg : 0.5 - (k + 1) / seg;
+  const turn =
+    side > 0
+      ? `rotateY(calc(var(--r) * ${k === 0 ? 0.5 : 1}deg))`
+      : `rotateY(calc(var(--l) * ${k === 0 ? -0.5 : -1}deg))`;
+
+  return (
+    <div
+      className="ca-cd-strip"
+      style={{
+        width: k === 0 ? `${100 / seg}%` : "100%",
+        ...(side > 0
+          ? { left: k === 0 ? "50%" : "100%", transformOrigin: "0 50%" }
+          : { right: k === 0 ? "50%" : "100%", transformOrigin: "100% 50%" }),
+        transform: turn,
+      }}
+    >
+      <div className="ca-cd-strip-window">
+        <div className="ca-cd-strip-ref">
+          <div
+            className="ca-cd-strip-slice"
+            style={{
+              left: `${(-a * seg * 100).toFixed(3)}%`,
+              width: `${seg * 100}%`,
+              borderRadius: "var(--radius)",
+            }}
+          >
+            <Face card={card} />
+          </div>
+        </div>
+      </div>
+      {k + 1 < half && (
+        <div className="ca-cd-strip-next">
+          <Strip card={card} side={side} k={k + 1} seg={seg} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * Cards dealt smoothly on scroll 100% driven by GSAP ScrollTrigger + GPU transforms:
- * native compositor sticky frame (zero mobile pin jitter), scrubbed 3D arc flight,
- * periwinkle light wash/drain, mobile flowing backlight + desktop quickTo pointer glow.
+ * Cards dealt smoothly on scroll 100% driven by GSAP ScrollTrigger:
+ * hinged 3D paper curve folding before cards flatten straight, top-right cobalt tint wash/drain,
+ * native compositor sticky framing, flowing mobile spotlight, and GSAP quickTo desktop glow.
  */
 export function CardDeal({
   cards,
@@ -21,7 +108,7 @@ export function CardDeal({
   tint = "#748ef5",
   tintInk = "#ffffff",
   shade = "rgba(64, 78, 136, 0.42)",
-  curl = 100,
+  curl = 120,
   headroom = 0.18,
   footroom = 0.1,
   onLayout,
@@ -33,6 +120,11 @@ export function CardDeal({
   const stageRef = useRef(null);
   const lightRef = useRef(null);
 
+  // 12 curved hinges on mobile for liquid 60fps fold, 20 on desktop
+  const [seg, setSeg] = useState(() =>
+    typeof window !== "undefined" && window.innerWidth < 640 ? 12 : 20
+  );
+
   const settingsRef = useRef({
     columns,
     aspect,
@@ -42,6 +134,19 @@ export function CardDeal({
     footroom,
     onLayout,
   });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const sync = () => setSeg(mq.matches ? 12 : 20);
+    sync();
+    if (mq.addEventListener) mq.addEventListener("change", sync);
+    else mq.addListener(sync);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener("change", sync);
+      else mq.removeListener(sync);
+    };
+  }, []);
 
   useEffect(() => {
     settingsRef.current = {
@@ -66,6 +171,7 @@ export function CardDeal({
     let resizeTimer = 0;
     let lastW = 0;
     let lastH = 0;
+    const halfSeg = seg / 2;
 
     const buildTimeline = () => {
       if (ctx) {
@@ -110,7 +216,7 @@ export function CardDeal({
         Math.max(H * 1.35, (effLength - 1) * H + overflow * (phone ? 1.25 : 1.5))
       );
 
-      // Native sticky container spans full sticky travel without JS position:fixed swaps
+      // Computed pixel height ensures native compositor sticky works reliably across WebViews
       sec.style.height = `${H + scrollTravel}px`;
 
       const aura = pane.querySelector(".ca-cd-scroll-aura");
@@ -121,7 +227,7 @@ export function CardDeal({
       const introWrap = pane.querySelector(".ca-cd-intro");
       const introInner = pane.querySelector(".ca-cd-intro-inner");
 
-      const tiltMult = Math.min(1.4, Math.max(0.4, cfg.curl / 100));
+      const effCurl = Number(cfg.curl || 120);
       const reduced =
         typeof window !== "undefined" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -146,24 +252,19 @@ export function CardDeal({
             height: cardH,
             marginTop: -cardH / 2,
             marginLeft: -cardW / 2,
-            visibility: "visible",
-            transformPerspective: perspective,
-            transformOrigin: "50% 50%",
-            force3D: true,
           });
 
           return {
             el,
+            stripsEl: el.querySelector("[data-strips]"),
+            flatEl: el.querySelector("[data-flat]"),
             x,
             y,
             s,
-            litEl: el.querySelector("[data-card-lit]"),
-            shadeEl: el.querySelector("[data-card-shade]"),
-            sheenEl: el.querySelector("[data-card-sheen]"),
           };
         });
 
-        // Pre-entry glide so headline & sky aura animate live as section scrolls into view
+        // Pre-entry glide so headline & sky aura animate live as section enters view
         if (aura || stickyScrim || bloomWrap || (introWrap && !reduced)) {
           if (aura) gsap.set(aura, { y: H * 0.08, autoAlpha: 0.22 });
           if (stickyScrim) gsap.set(stickyScrim, { autoAlpha: 0 });
@@ -192,7 +293,7 @@ export function CardDeal({
           }
         }
 
-        // Master GSAP scrubbed choreography mapped cleanly over native sticky travel
+        // Master GSAP scrubbed timeline mapped across native sticky travel
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: sec,
@@ -206,7 +307,6 @@ export function CardDeal({
           },
         });
 
-        // Intro exits smoothly as cards immediately start dealing upward
         if (introInner) {
           tl.fromTo(
             introInner,
@@ -247,7 +347,6 @@ export function CardDeal({
             { autoAlpha: 0.76, duration: 4.5, ease: "sine.out" },
             1.6
           );
-          // On touch/mobile, flow the pastel spotlight gently down the card stack
           if (phone && !reduced) {
             tl.fromTo(
               lightEl,
@@ -258,126 +357,122 @@ export function CardDeal({
           }
         }
 
-        // Overlapping silky 3D wind deal (2+ cards continuously in smooth flight)
-        slots.forEach(({ el, x, y, s, litEl, shadeEl, sheenEl }, i) => {
+        // Card-by-card hinged 3D curved folding before opening straight into grid
+        slots.forEach(({ el, stripsEl, flatEl, x, y, s }, i) => {
           const cardStart = 0.25 + i * 1.15;
           const flight = 3.05;
 
           if (reduced) {
+            if (stripsEl) stripsEl.style.visibility = "hidden";
+            if (flatEl) flatEl.style.visibility = "";
+            el.style.setProperty("--fill", "0");
             gsap.set(el, {
               x,
               y: y + 24,
               z: 0,
-              scale: 0.98,
               rotationX: 0,
               rotationY: 0,
               rotationZ: 0,
               autoAlpha: 0,
+              force3D: true,
             });
-            if (litEl) gsap.set(litEl, { autoAlpha: 0 });
-            if (shadeEl) gsap.set(shadeEl, { autoAlpha: 0 });
-            if (sheenEl) gsap.set(sheenEl, { autoAlpha: 0 });
-
-            tl.to(
-              el,
-              { y, scale: 1, autoAlpha: 1, duration: flight * 0.72, ease: "power2.out" },
-              cardStart
-            );
+            tl.to(el, { y, autoAlpha: 1, duration: flight * 0.72, ease: "power2.out" }, cardStart);
             return;
           }
 
-          const spreadX = phone ? W * 0.085 : W * 0.21;
-          const riseY = phone ? Math.round(H * 0.52) : H * 0.62 + cardH * 0.65;
-          const startZ = phone ? -60 : -140;
-          const peakZ = phone ? 36 : 92;
-          const rotX = (phone ? 20 : 28) * tiltMult;
-          const rotY = -s * (phone ? 22 : 46) * tiltMult;
-          const rotZ = -s * (phone ? 11 : 24) * tiltMult;
-          const peakRotY = s * (phone ? 5 : 10) * tiltMult;
-          const peakRotZ = s * (phone ? 2.5 : 4.5) * tiltMult;
+          const proxy = { t: 0, fill: 0 };
+          let settled = false;
 
-          gsap.set(el, {
-            x: x + s * spreadX,
-            y: phone ? y + riseY : riseY,
-            z: startZ,
-            scale: phone ? 0.86 : 0.8,
-            rotationX: rotX,
-            rotationY: rotY,
-            rotationZ: rotZ,
-            autoAlpha: 0,
-          });
+          const fromX = x + s * W * (phone ? 0.11 : 0.2);
+          const fromY = H / 2 + cardH * 0.72 + H * 0.08;
+          const viaX = x + s * W * (phone ? 0.025 : 0.03);
+          const viaY = y + H * (phone ? 0.24 : 0.3);
 
-          if (litEl) gsap.set(litEl, { autoAlpha: 1 });
-          if (shadeEl) gsap.set(shadeEl, { autoAlpha: 0.26 });
-          if (sheenEl) gsap.set(sheenEl, { xPercent: -75, autoAlpha: 0 });
+          const renderCard = () => {
+            const t = clamp(proxy.t);
+            const fill = clamp(proxy.fill);
 
-          // Silky emergence on start
-          tl.to(el, { autoAlpha: 1, duration: flight * 0.22, ease: "power1.out" }, cardStart);
+            if (t <= 0.001) {
+              if (el.style.visibility !== "hidden") el.style.visibility = "hidden";
+              settled = false;
+              return;
+            }
 
-          // Split X/Y ease curves form a natural curved wind arc
-          tl.to(el, { x, duration: flight, ease: "power2.out" }, cardStart);
-          tl.to(el, { y, duration: flight, ease: "power3.out" }, cardStart);
+            if (el.style.visibility !== "visible") el.style.visibility = "visible";
 
-          // Gentle mid-flight paper swell & buttery flatten into cell
+            const e = 1 - Math.pow(1 - t, 1.45);
+            const u = 1 - e;
+            const cx = u * u * fromX + 2 * u * e * viaX + e * e * x;
+            const cy = u * u * fromY + 2 * u * e * viaY + e * e * y;
+            const cz = Math.sin(Math.PI * t) * (phone ? 72 : 140);
+
+            const v = Math.pow(1 - t, 1.5);
+            const rx = (phone ? 24 : 28) * v;
+            const ry = -s * (phone ? 46 : 62) * Math.pow(v, 1.3);
+            const rz = -s * (phone ? 38 : 58) * Math.pow(v, 1.2);
+
+            el.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, ${cz.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`;
+
+            // Sculptural paper bend curls deeply early in flight, then unfolds crisp & flat before settling
+            const bend = effCurl * Math.pow(1 - t, 1.2);
+            const flat = bend < 0.25;
+            const nowSettled = flat && fill <= 0.001 && t >= 0.999;
+
+            if (!nowSettled || !settled) {
+              if (stripsEl) stripsEl.style.visibility = flat ? "hidden" : "";
+              if (flatEl) flatEl.style.visibility = flat ? "" : "hidden";
+
+              if (!flat) {
+                const inner = bend / halfSeg;
+                const outer = (bend * 0.09) / halfSeg;
+                el.style.setProperty("--r", (s < 0 ? inner : outer).toFixed(3));
+                el.style.setProperty("--l", (s < 0 ? outer : inner).toFixed(3));
+                const face =
+                  Math.cos((ry * Math.PI) / 180) * Math.cos((rx * Math.PI) / 180);
+                el.style.setProperty("--sh", (0.35 * (1 - face * face)).toFixed(3));
+                const edge = Math.min(0.32, bend / 320).toFixed(3);
+                el.style.setProperty("--edge-r", s < 0 ? edge : "0");
+                el.style.setProperty("--edge-l", s < 0 ? "0" : edge);
+              }
+              el.style.setProperty("--fill", fill.toFixed(3));
+              settled = nowSettled;
+            }
+          };
+
+          renderCard();
+
+          // Flight progress scrubbed monotonically so quadratic arc + strip unfolding track butter-smoothly
           tl.to(
-            el,
+            proxy,
             {
-              z: peakZ,
-              scale: phone ? 1.02 : 1.035,
-              rotationX: (phone ? 7 : 11) * tiltMult,
-              rotationY: peakRotY,
-              rotationZ: peakRotZ,
-              duration: flight * 0.44,
-              ease: "sine.inOut",
+              t: 1,
+              duration: flight,
+              ease: "none",
+              onUpdate: renderCard,
+            },
+            cardStart
+          );
+
+          // Top-right radial cobalt wash swells during curved fold and drains smoothly once straight
+          tl.to(
+            proxy,
+            {
+              fill: 1,
+              duration: flight * 0.55,
+              ease: "sine.out",
+              onUpdate: renderCard,
             },
             cardStart
           ).to(
-            el,
+            proxy,
             {
-              z: 0,
-              scale: 1,
-              rotationX: 0,
-              rotationY: 0,
-              rotationZ: 0,
-              duration: flight * 0.56,
-              ease: "power3.out",
+              fill: 0,
+              duration: 1.05,
+              ease: "power2.inOut",
+              onUpdate: renderCard,
             },
-            cardStart + flight * 0.44
+            cardStart + flight * 0.68
           );
-
-          if (shadeEl) {
-            tl.to(shadeEl, { autoAlpha: 0, duration: flight, ease: "power2.out" }, cardStart);
-          }
-
-          if (sheenEl) {
-            tl.to(
-              sheenEl,
-              {
-                xPercent: 145,
-                autoAlpha: 0.46,
-                duration: flight * 0.55,
-                ease: "sine.out",
-              },
-              cardStart + flight * 0.22
-            ).to(
-              sheenEl,
-              {
-                autoAlpha: 0,
-                duration: flight * 0.35,
-                ease: "power1.in",
-              },
-              cardStart + flight * 0.7
-            );
-          }
-
-          // Smooth cobalt/periwinkle wash drain slightly after card settles
-          if (litEl) {
-            tl.to(
-              litEl,
-              { autoAlpha: 0, duration: 1.15, ease: "power2.inOut" },
-              cardStart + flight * 0.65
-            );
-          }
         });
 
         // Smooth 1-column mobile stack pan when viewport height leaves vertical overflow
@@ -396,29 +491,25 @@ export function CardDeal({
           }
         }
 
-        // Gentle hold on settled cards before unsticking to outro
-        tl.to({}, { duration: 1.4 }, 8.6);
-
-        // Outro bottom seal dissolve back into ruled notebook background
+        // Gentle hold on settled cards + softly fade lower mist out BEFORE unsticking so no hard seam appears
         if (bottomSeal) {
-          gsap.fromTo(
+          tl.fromTo(
             bottomSeal,
             { autoAlpha: 1, y: 0 },
-            {
-              autoAlpha: 0,
-              y: H * 0.34,
-              ease: "sine.inOut",
-              immediateRender: false,
-              scrollTrigger: {
-                trigger: sec,
-                start: "bottom bottom",
-                end: "bottom 42%",
-                scrub: phone ? 0.55 : 0.78,
-                invalidateOnRefresh: true,
-              },
-            }
+            { autoAlpha: 0, y: H * 0.14, duration: 2.2, ease: "sine.inOut", force3D: true },
+            7.4
           );
         }
+
+        if (stickyScrim) {
+          tl.to(
+            stickyScrim,
+            { autoAlpha: 0, duration: 1.8, ease: "sine.inOut" },
+            8.2
+          );
+        }
+
+        tl.to({}, { duration: 1.4 }, 8.6);
       }, sec);
 
       if (typeof cfg.onLayout === "function") {
@@ -442,7 +533,7 @@ export function CardDeal({
     });
     ro.observe(pane);
 
-    // Desktop pointer spotlight smoothed through GSAP quickTo (no manual rAF loop)
+    // Desktop pointer spotlight smoothed through GSAP quickTo
     let setGx = null;
     let setGy = null;
     if (lightEl) {
@@ -475,7 +566,7 @@ export function CardDeal({
       pane.removeEventListener("pointerleave", onLeave);
       if (ctx) ctx.revert();
     };
-  }, [cards.length]);
+  }, [cards.length, seg]);
 
   return (
     <section ref={sectionRef} className={`ca-cd-section ${className}`}>
@@ -509,36 +600,18 @@ export function CardDeal({
               className="ca-cd-card"
               style={{ visibility: "hidden" }}
             >
-              <div className="ca-cd-card-plain" style={{ borderRadius: "var(--radius)" }}>
-                {card.content}
+              {/* Bent in wind: hinged chain of strips; straight & settled: single flat surface */}
+              <div data-strips="" className="ca-cd-strips">
+                <Strip card={card} side={1} k={0} seg={seg} />
+                <Strip card={card} side={-1} k={0} seg={seg} />
               </div>
               <div
-                data-card-lit=""
-                className="ca-cd-card-lit ca-cd-layer-lit"
-                style={{
-                  borderRadius: "var(--radius)",
-                  "--deal-bg": "var(--tint)",
-                  "--deal-ink": "var(--tint-ink)",
-                  "--deal-mute": "color-mix(in srgb, var(--tint-ink) 78%, transparent)",
-                  "--deal-border": "color-mix(in srgb, var(--tint-ink) 28%, transparent)",
-                  "--deal-badge-bg": "rgba(255, 255, 255, 0.96)",
-                }}
+                data-flat=""
+                className="ca-cd-flat"
+                style={{ borderRadius: "var(--radius)", visibility: "hidden" }}
               >
-                {card.content}
+                <Face card={card} />
               </div>
-              <span
-                data-card-shade=""
-                className="ca-cd-shade"
-                style={{
-                  borderRadius: "var(--radius)",
-                  background: "linear-gradient(135deg, var(--shade), transparent 65%)",
-                }}
-              />
-              <span
-                data-card-sheen=""
-                className="ca-cd-sheen"
-                style={{ borderRadius: "var(--radius)" }}
-              />
             </div>
           ))}
         </div>
