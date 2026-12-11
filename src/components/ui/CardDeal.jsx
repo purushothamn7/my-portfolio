@@ -9,8 +9,8 @@ if (typeof window !== "undefined") {
 
 /**
  * Cards dealt smoothly on scroll 100% driven by GSAP ScrollTrigger + GPU transforms:
- * pinned scrub choreography, 3D paper-arc flight, periwinkle light wash/drain,
- * GSAP quickTo pointer glow, and smooth 1-column mobile stack pan.
+ * native compositor sticky frame (zero mobile pin jitter), scrubbed 3D arc flight,
+ * periwinkle light wash/drain, mobile flowing backlight + desktop quickTo pointer glow.
  */
 export function CardDeal({
   cards,
@@ -110,11 +110,15 @@ export function CardDeal({
         Math.max(H * 1.35, (effLength - 1) * H + overflow * (phone ? 1.25 : 1.5))
       );
 
+      // Native sticky container spans full sticky travel without JS position:fixed swaps
+      sec.style.height = `${H + scrollTravel}px`;
+
       const aura = pane.querySelector(".ca-cd-scroll-aura");
       const bottomSeal = pane.querySelector(".ca-cd-bottom-seal");
       const bloomWrap = pane.querySelector(".ca-cd-bloom-wrap");
       const stickyScrim = pane.querySelector(".ca-cd-sticky-top-scrim");
       const eyebrow = pane.querySelector(".ca-cd-eyebrow");
+      const introWrap = pane.querySelector(".ca-cd-intro");
       const introInner = pane.querySelector(".ca-cd-intro-inner");
 
       const tiltMult = Math.min(1.4, Math.max(0.4, cfg.curl / 100));
@@ -159,22 +163,26 @@ export function CardDeal({
           };
         });
 
-        // Pre-entry atmospheric glow approaching section top
-        if (aura || stickyScrim || bloomWrap) {
+        // Pre-entry glide so headline & sky aura animate live as section scrolls into view
+        if (aura || stickyScrim || bloomWrap || (introWrap && !reduced)) {
           if (aura) gsap.set(aura, { y: H * 0.08, autoAlpha: 0.22 });
           if (stickyScrim) gsap.set(stickyScrim, { autoAlpha: 0 });
           if (bloomWrap) gsap.set(bloomWrap, { y: H * 0.16, autoAlpha: 0.14 });
+          if (introWrap && !reduced) gsap.set(introWrap, { y: 38, autoAlpha: 0.25 });
 
           const entryTl = gsap.timeline({
             scrollTrigger: {
               trigger: sec,
-              start: "top bottom",
+              start: "top 86%",
               end: "top top",
-              scrub: phone ? 0.65 : 0.8,
+              scrub: phone ? 0.45 : 0.7,
               invalidateOnRefresh: true,
             },
           });
 
+          if (introWrap && !reduced) {
+            entryTl.to(introWrap, { y: 0, autoAlpha: 1, duration: 0.75, ease: "power2.out", force3D: true }, 0);
+          }
           if (aura) {
             entryTl.to(aura, { y: 0, autoAlpha: 0.82, duration: 0.65, ease: "sine.out" }, 0);
             entryTl.to(aura, { autoAlpha: 0, duration: 0.35, ease: "power1.in" }, 0.65);
@@ -184,17 +192,13 @@ export function CardDeal({
           }
         }
 
-        // Master pinned GSAP scroll choreography
+        // Master GSAP scrubbed choreography mapped cleanly over native sticky travel
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: sec,
-            pin: pane,
-            pinSpacing: true,
             start: "top top",
-            end: () => `+=${scrollTravel}`,
-            scrub: phone ? 0.72 : 0.9,
-            anticipatePin: 1,
-            fastScrollEnd: true,
+            end: "bottom bottom",
+            scrub: phone ? 0.52 : 0.82,
             invalidateOnRefresh: true,
             onUpdate: (self) => {
               pane.style.setProperty("--p", self.progress.toFixed(4));
@@ -202,16 +206,16 @@ export function CardDeal({
           },
         });
 
-        // Intro exits cleanly while compact eyebrow locks under navbar
+        // Intro exits smoothly as cards immediately start dealing upward
         if (introInner) {
           tl.fromTo(
             introInner,
             { y: 0, scale: 1, autoAlpha: 1 },
             {
-              y: reduced ? -24 : -90,
-              scale: reduced ? 1 : 0.93,
+              y: reduced ? -20 : -80,
+              scale: reduced ? 1 : 0.94,
               autoAlpha: 0,
-              duration: 1.5,
+              duration: 1.15,
               ease: "power2.inOut",
               force3D: true,
             },
@@ -222,9 +226,9 @@ export function CardDeal({
         if (eyebrow) {
           tl.fromTo(
             eyebrow,
-            { y: 14, autoAlpha: 0 },
-            { y: 0, autoAlpha: 1, duration: 0.95, ease: "power3.out", force3D: true },
-            0.55
+            { y: 12, autoAlpha: 0 },
+            { y: 0, autoAlpha: 1, duration: 0.85, ease: "power3.out", force3D: true },
+            0.25
           );
         }
 
@@ -232,7 +236,7 @@ export function CardDeal({
           tl.to(
             bloomWrap,
             { y: 0, autoAlpha: 1, duration: 5.8, ease: "sine.inOut", force3D: true },
-            0.8
+            0.4
           );
         }
 
@@ -241,19 +245,28 @@ export function CardDeal({
             lightEl,
             { autoAlpha: 0 },
             { autoAlpha: 0.76, duration: 4.5, ease: "sine.out" },
-            2.4
+            1.6
           );
+          // On touch/mobile, flow the pastel spotlight gently down the card stack
+          if (phone && !reduced) {
+            tl.fromTo(
+              lightEl,
+              { "--gy": 26 },
+              { "--gy": 74, duration: 6.5, ease: "sine.inOut" },
+              1.0
+            );
+          }
         }
 
-        // Card-by-card wind arc flight & cobalt wash drain
+        // Overlapping silky 3D wind deal (2+ cards continuously in smooth flight)
         slots.forEach(({ el, x, y, s, litEl, shadeEl, sheenEl }, i) => {
-          const cardStart = 0.75 + i * 1.18;
-          const flight = 2.55;
+          const cardStart = 0.25 + i * 1.15;
+          const flight = 3.05;
 
           if (reduced) {
             gsap.set(el, {
               x,
-              y: y + 28,
+              y: y + 24,
               z: 0,
               scale: 0.98,
               rotationX: 0,
@@ -264,47 +277,56 @@ export function CardDeal({
             if (litEl) gsap.set(litEl, { autoAlpha: 0 });
             if (shadeEl) gsap.set(shadeEl, { autoAlpha: 0 });
             if (sheenEl) gsap.set(sheenEl, { autoAlpha: 0 });
-            // Leave reduced-motion cards calmly settled in grid with pure opacity crossfade
 
             tl.to(
               el,
-              { y, scale: 1, autoAlpha: 1, duration: flight * 0.75, ease: "power2.out" },
+              { y, scale: 1, autoAlpha: 1, duration: flight * 0.72, ease: "power2.out" },
               cardStart
             );
             return;
           }
 
+          const spreadX = phone ? W * 0.085 : W * 0.21;
+          const riseY = phone ? Math.round(H * 0.52) : H * 0.62 + cardH * 0.65;
+          const startZ = phone ? -60 : -140;
+          const peakZ = phone ? 36 : 92;
+          const rotX = (phone ? 20 : 28) * tiltMult;
+          const rotY = -s * (phone ? 22 : 46) * tiltMult;
+          const rotZ = -s * (phone ? 11 : 24) * tiltMult;
+          const peakRotY = s * (phone ? 5 : 10) * tiltMult;
+          const peakRotZ = s * (phone ? 2.5 : 4.5) * tiltMult;
+
           gsap.set(el, {
-            x: x + s * W * (phone ? 0.16 : 0.21),
-            y: H * 0.62 + cardH * 0.65,
-            z: -140,
-            scale: 0.8,
-            rotationX: 28 * tiltMult,
-            rotationY: -s * 48 * tiltMult,
-            rotationZ: -s * 24 * tiltMult,
+            x: x + s * spreadX,
+            y: phone ? y + riseY : riseY,
+            z: startZ,
+            scale: phone ? 0.86 : 0.8,
+            rotationX: rotX,
+            rotationY: rotY,
+            rotationZ: rotZ,
             autoAlpha: 0,
           });
 
           if (litEl) gsap.set(litEl, { autoAlpha: 1 });
-          if (shadeEl) gsap.set(shadeEl, { autoAlpha: 0.28 });
+          if (shadeEl) gsap.set(shadeEl, { autoAlpha: 0.26 });
           if (sheenEl) gsap.set(sheenEl, { xPercent: -75, autoAlpha: 0 });
 
-          // Quick fade-in on takeoff
-          tl.to(el, { autoAlpha: 1, duration: flight * 0.2, ease: "power1.out" }, cardStart);
+          // Silky emergence on start
+          tl.to(el, { autoAlpha: 1, duration: flight * 0.22, ease: "power1.out" }, cardStart);
 
-          // Differing X / Y ease curves generate a continuous quadratic arc
+          // Split X/Y ease curves form a natural curved wind arc
           tl.to(el, { x, duration: flight, ease: "power2.out" }, cardStart);
           tl.to(el, { y, duration: flight, ease: "power3.out" }, cardStart);
 
-          // 3D depth swell & wind paper untwist
+          // Gentle mid-flight paper swell & buttery flatten into cell
           tl.to(
             el,
             {
-              z: 92,
-              scale: 1.035,
-              rotationX: 11 * tiltMult,
-              rotationY: s * 10 * tiltMult,
-              rotationZ: s * 4.5 * tiltMult,
+              z: peakZ,
+              scale: phone ? 1.02 : 1.035,
+              rotationX: (phone ? 7 : 11) * tiltMult,
+              rotationY: peakRotY,
+              rotationZ: peakRotZ,
               duration: flight * 0.44,
               ease: "sine.inOut",
             },
@@ -332,7 +354,7 @@ export function CardDeal({
               sheenEl,
               {
                 xPercent: 145,
-                autoAlpha: 0.48,
+                autoAlpha: 0.46,
                 duration: flight * 0.55,
                 ease: "sine.out",
               },
@@ -352,8 +374,8 @@ export function CardDeal({
           if (litEl) {
             tl.to(
               litEl,
-              { autoAlpha: 0, duration: 1.05, ease: "power2.inOut" },
-              cardStart + flight * 0.72
+              { autoAlpha: 0, duration: 1.15, ease: "power2.inOut" },
+              cardStart + flight * 0.65
             );
           }
         });
@@ -362,22 +384,22 @@ export function CardDeal({
         if (overflow > 0) {
           tl.to(
             stage,
-            { y: -overflow, duration: 3.8, ease: "sine.inOut", force3D: true },
-            4.55
+            { y: -overflow, duration: 3.9, ease: "sine.inOut", force3D: true },
+            4.2
           );
           if (eyebrow && overflow > 36) {
             tl.to(
               eyebrow,
               { y: -12, autoAlpha: 0, duration: 1.1, ease: "power2.in", force3D: true },
-              4.55
+              4.2
             );
           }
         }
 
-        // Gentle hold on settled cards before unpinning to outro
-        tl.to({}, { duration: 1.3 }, 8.7);
+        // Gentle hold on settled cards before unsticking to outro
+        tl.to({}, { duration: 1.4 }, 8.6);
 
-        // Outro bottom seal dissolve back into ruled notebook background (immediateRender: false avoids idle reset conflict)
+        // Outro bottom seal dissolve back into ruled notebook background
         if (bottomSeal) {
           gsap.fromTo(
             bottomSeal,
@@ -391,7 +413,7 @@ export function CardDeal({
                 trigger: sec,
                 start: "bottom bottom",
                 end: "bottom 42%",
-                scrub: phone ? 0.65 : 0.8,
+                scrub: phone ? 0.55 : 0.78,
                 invalidateOnRefresh: true,
               },
             }
@@ -456,10 +478,7 @@ export function CardDeal({
   }, [cards.length]);
 
   return (
-    <section
-      ref={sectionRef}
-      className={`ca-cd-section ${className}`}
-    >
+    <section ref={sectionRef} className={`ca-cd-section ${className}`}>
       <div
         ref={panelRef}
         className="ca-cd-panel"
