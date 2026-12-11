@@ -3319,6 +3319,22 @@ export default function App() {
     return () => observer.disconnect();
   }, [currentPage]);
 
+  const scrollElementSmoothly = (element) => {
+    if (!element) return;
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      element.scrollIntoView({ behavior: "auto" });
+      return;
+    }
+    gsap.to(window, {
+      duration: 0.9,
+      scrollTo: { y: element, autoKill: true },
+      ease: "power3.inOut",
+    });
+  };
+
   const navigateTo = (page, sectionId) => {
     setMobileMenuOpen(false);
     setCurrentPage(page);
@@ -3338,10 +3354,7 @@ export default function App() {
     }
     if (sectionId) {
       setTimeout(() => {
-        const element = document.getElementById(sectionId);
-        if (element) {
-          element.scrollIntoView({ behavior: "smooth" });
-        }
+        scrollElementSmoothly(document.getElementById(sectionId));
       }, 80);
     } else {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -3355,10 +3368,7 @@ export default function App() {
       return;
     }
     setActiveTab(id);
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth" });
-    }
+    scrollElementSmoothly(document.getElementById(id));
   };
 
   const projects = FEATURED_PROJECTS;

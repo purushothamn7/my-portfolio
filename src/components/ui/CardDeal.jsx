@@ -1,96 +1,16 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const smooth = (t) => t * t * (3 - 2 * t);
-
-function Face({ card }) {
-  return (
-    <>
-      <div className="ca-cd-layer">{card.content}</div>
-      {/* Same face filled with accent tint, masked from top-right corner as card flies in and drains after landing */}
-      <div
-        className="ca-cd-layer ca-cd-layer-lit"
-        style={{
-          "--deal-bg": "var(--tint)",
-          "--deal-ink": "var(--tint-ink)",
-          "--deal-mute": "color-mix(in srgb, var(--tint-ink) 78%, transparent)",
-          "--deal-border": "color-mix(in srgb, var(--tint-ink) 28%, transparent)",
-          "--deal-badge-bg": "rgba(255, 255, 255, 0.96)",
-          maskImage:
-            "radial-gradient(circle at 100% 0%, #000 calc(var(--fill) * 150% - 40%), transparent calc(var(--fill) * 150%))",
-          WebkitMaskImage:
-            "radial-gradient(circle at 100% 0%, #000 calc(var(--fill) * 150% - 40%), transparent calc(var(--fill) * 150%))",
-        }}
-      >
-        {card.content}
-      </div>
-      <span
-        className="ca-cd-shade"
-        style={{ background: "var(--shade)", opacity: "var(--sh)" }}
-      />
-      <span
-        className="ca-cd-shade"
-        style={{
-          background: "linear-gradient(270deg, var(--shade), transparent 45%)",
-          opacity: "var(--edge-r)",
-        }}
-      />
-      <span
-        className="ca-cd-shade"
-        style={{
-          background: "linear-gradient(90deg, var(--shade), transparent 45%)",
-          opacity: "var(--edge-l)",
-        }}
-      />
-    </>
-  );
-}
-
-function Strip({ card, side, k, seg }) {
-  const half = seg / 2;
-  const a = side > 0 ? 0.5 + k / seg : 0.5 - (k + 1) / seg;
-  const turn =
-    side > 0
-      ? `rotateY(calc(var(--r) * ${k === 0 ? 0.5 : 1}deg))`
-      : `rotateY(calc(var(--l) * ${k === 0 ? -0.5 : -1}deg))`;
-
-  return (
-    <div
-      className="ca-cd-strip"
-      style={{
-        width: k === 0 ? `${100 / seg}%` : "100%",
-        ...(side > 0
-          ? { left: k === 0 ? "50%" : "100%", transformOrigin: "0 50%" }
-          : { right: k === 0 ? "50%" : "100%", transformOrigin: "100% 50%" }),
-        transform: turn,
-      }}
-    >
-      <div className="ca-cd-strip-window">
-        <div className="ca-cd-strip-ref">
-          <div
-            className="ca-cd-strip-slice"
-            style={{
-              left: `${(-a * seg * 100).toFixed(3)}%`,
-              width: `${seg * 100}%`,
-              borderRadius: "var(--radius)",
-            }}
-          >
-            <Face card={card} />
-          </div>
-        </div>
-      </div>
-      {k + 1 < half && (
-        <div className="ca-cd-strip-next">
-          <Strip card={card} side={side} k={k + 1} seg={seg} />
-        </div>
-      )}
-    </div>
-  );
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(ScrollTrigger);
+  ScrollTrigger.config({ ignoreMobileResize: true });
 }
 
 /**
- * Cards dealt smoothly on scroll with 24-strip 3D paper curl, top-right radial light fill/drain,
- * pointer-tracking backlight glow, and responsive 1-column mobile pan.
+ * Cards dealt smoothly on scroll 100% driven by GSAP ScrollTrigger + GPU transforms:
+ * pinned scrub choreography, 3D paper-arc flight, periwinkle light wash/drain,
+ * GSAP quickTo pointer glow, and smooth 1-column mobile stack pan.
  */
 export function CardDeal({
   cards,
@@ -100,19 +20,19 @@ export function CardDeal({
   length = 3.2,
   tint = "#748ef5",
   tintInk = "#ffffff",
-  shade = "rgba(62, 78, 138, 0.44)",
+  shade = "rgba(64, 78, 136, 0.42)",
   curl = 100,
-  headroom = 0.17,
-  footroom = 0.11,
+  headroom = 0.18,
+  footroom = 0.1,
   onLayout,
   children,
   className = "",
 }) {
   const sectionRef = useRef(null);
   const panelRef = useRef(null);
-  const [seg, setSeg] = useState(() =>
-    typeof window !== "undefined" && window.innerWidth < 640 ? 6 : 24
-  );
+  const stageRef = useRef(null);
+  const lightRef = useRef(null);
+
   const settingsRef = useRef({
     columns,
     aspect,
@@ -122,19 +42,6 @@ export function CardDeal({
     footroom,
     onLayout,
   });
-
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const mq = window.matchMedia("(max-width: 639px)");
-    const sync = () => setSeg(mq.matches ? 6 : 24);
-    sync();
-    if (mq.addEventListener) mq.addEventListener("change", sync);
-    else mq.addListener(sync);
-    return () => {
-      if (mq.removeEventListener) mq.removeEventListener("change", sync);
-      else mq.removeListener(sync);
-    };
-  }, []);
 
   useEffect(() => {
     settingsRef.current = {
@@ -151,40 +58,31 @@ export function CardDeal({
   useEffect(() => {
     const sec = sectionRef.current;
     const pane = panelRef.current;
-    if (!sec || !pane) return undefined;
+    const stage = stageRef.current;
+    const lightEl = lightRef.current;
+    if (!sec || !pane || !stage) return undefined;
 
-    const els = [...pane.querySelectorAll("[data-card]")];
-    const light = pane.querySelector("[data-light]");
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const n = els.length;
-    let raf = 0;
-    let then = performance.now();
-    let P = -1;
-    let Enter = -1;
-    let Exit = -1;
-    let W = 0;
-    let H = 0;
-    let phone = false;
-    let size = { w: 0, h: 0 };
-    let grid = [];
-    let overflow = 0;
-    let side = [];
-    let box = { x: 0, y: 0, w: 0, h: 0 };
-    const glow = { x: 0, y: 0, tx: 0, ty: 0 };
-    const halfSeg = seg / 2;
-    const prevSettled = new Array(n).fill(false);
+    let ctx = null;
+    let resizeTimer = 0;
+    let lastW = 0;
+    let lastH = 0;
 
-    const layout = () => {
-      const nextW = pane.clientWidth;
-      const nextH = pane.clientHeight;
-      if (nextW <= 0 || nextH <= 0) return;
-      if (nextW === W && Math.abs(nextH - H) < 2 && box.w > 0) return;
-      W = nextW;
-      H = nextH;
+    const buildTimeline = () => {
+      if (ctx) {
+        ctx.revert();
+        ctx = null;
+      }
+
+      const W = pane.clientWidth || window.innerWidth;
+      const H = pane.clientHeight || window.innerHeight;
+      if (W <= 0 || H <= 0) return;
+      lastW = W;
+      lastH = H;
+
       const cfg = settingsRef.current;
-      phone = W < 640;
+      const phone = W < 640;
+      const cardEls = [...stage.querySelectorAll("[data-card]")];
+      const n = cardEls.length;
       const cols = phone ? 1 : Math.min(cfg.columns, n || 1);
       const rows = Math.ceil(n / cols);
       const gap = phone ? 10 : Math.min(22, Math.max(12, W * 0.015));
@@ -193,223 +91,374 @@ export function CardDeal({
       const fr = phone ? 0.035 : cfg.footroom;
       const effAspect = phone ? Math.min(cfg.aspect, 0.485) : cfg.aspect;
       const availH = H * (1 - hr - fr);
-      const w = phone
+
+      const cardW = phone
         ? Math.min(availW, 500)
         : Math.min(
             (availW - gap * (cols - 1)) / cols,
             (availH - gap * (rows - 1)) / rows / effAspect
           );
-      size = { w, h: w * effAspect };
-      const totalW = cols * w + (cols - 1) * gap;
-      const totalH = rows * size.h + (rows - 1) * gap;
-      overflow = Math.max(0, totalH - availH);
-      const top = H * hr + Math.max(0, (availH - totalH) / 2) - H / 2;
+      const cardH = cardW * effAspect;
+      const totalW = cols * cardW + (cols - 1) * gap;
+      const totalH = rows * cardH + (rows - 1) * gap;
+      const overflow = Math.max(0, totalH - availH);
+      const topOffset = H * hr + Math.max(0, (availH - totalH) / 2) - H / 2;
+      const perspective = Math.max(950, W * 1.15);
 
-      side = els.map((_, i) =>
-        cols === 1 ? (i % 2 ? 1 : -1) : i % cols < cols / 2 ? -1 : 1
+      const effLength = phone ? Math.min(cfg.length, 2.65) : Math.min(cfg.length, 2.95);
+      const scrollTravel = Math.round(
+        Math.max(H * 1.35, (effLength - 1) * H + overflow * (phone ? 1.25 : 1.5))
       );
-      grid = els.map((_, i) => {
-        const r = Math.floor(i / cols);
-        const c = i % cols;
-        return {
-          x: -totalW / 2 + c * (w + gap) + w / 2,
-          y: top + r * (size.h + gap) + size.h / 2,
-        };
-      });
-      box = { x: -totalW / 2, y: top, w: totalW, h: totalH };
-      els.forEach((el) => {
-        el.style.width = `${w}px`;
-        el.style.height = `${size.h}px`;
-        el.style.margin = `${-size.h / 2}px 0 0 ${-w / 2}px`;
-      });
-      pane.style.perspective = `${Math.max(900, W * 1.1)}px`;
-      const effLength = phone ? Math.min(cfg.length, 2.85) : cfg.length;
-      // Use computed pixels instead of 100svh so older mobile WebViews lacking svh preserve full scroll travel
-      sec.style.height = `${Math.round(effLength * H + overflow * (phone ? 1.2 : 1.6))}px`;
-      if (typeof cfg.onLayout === "function") cfg.onLayout();
-    };
 
-    let running = false;
-    let visible = true;
+      const aura = pane.querySelector(".ca-cd-scroll-aura");
+      const bottomSeal = pane.querySelector(".ca-cd-bottom-seal");
+      const bloomWrap = pane.querySelector(".ca-cd-bloom-wrap");
+      const stickyScrim = pane.querySelector(".ca-cd-sticky-top-scrim");
+      const eyebrow = pane.querySelector(".ca-cd-eyebrow");
+      const introInner = pane.querySelector(".ca-cd-intro-inner");
 
-    const frame = (now) => {
-      const dt = Math.min(0.05, (now - then) / 1000);
-      then = now;
-      const { curl: curCurl } = settingsRef.current;
+      const tiltMult = Math.min(1.4, Math.max(0.4, cfg.curl / 100));
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-      const rect = sec.getBoundingClientRect();
-      const target = reduced
-        ? 1
-        : clamp(-rect.top / Math.max(1, rect.height - H));
-      const enterTarget = reduced
-        ? 1
-        : clamp((H - rect.top) / Math.max(1, H));
-      const exitTarget = reduced
-        ? 1
-        : clamp(1 - (rect.bottom - 0.92 * H) / Math.max(1, 0.33 * H));
-      const damp = 1 - Math.exp(-dt * (phone ? 13 : 8));
-      const dampEdge = 1 - Math.exp(-dt * (phone ? 14 : 9));
-      P = P < 0 ? target : P + (target - P) * damp;
-      Enter = Enter < 0 ? enterTarget : Enter + (enterTarget - Enter) * dampEdge;
-      Exit = Exit < 0 ? exitTarget : Exit + (exitTarget - Exit) * dampEdge;
-      pane.style.setProperty("--p", P.toFixed(4));
-      pane.style.setProperty("--enter", Enter.toFixed(4));
-      pane.style.setProperty("--exit", Exit.toFixed(4));
+      ctx = gsap.context(() => {
+        gsap.set(stage, {
+          perspective,
+          x: 0,
+          y: 0,
+          force3D: true,
+        });
 
-      const START = 0.04;
-      const FLIGHT = n > 1 ? (0.8 - START) / (1 + (n - 1) * 0.32) : 0.76;
-      const STEP = FLIGHT * 0.32;
-      const pt = clamp(
-        (P - (START + FLIGHT * 0.8)) / Math.max(0.05, 0.95 - (START + FLIGHT * 0.8))
-      );
-      const pan = overflow * smooth(pt);
-      pane.style.setProperty("--pan", pan.toFixed(1));
+        const slots = cardEls.map((el, i) => {
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const x = -totalW / 2 + c * (cardW + gap) + cardW / 2;
+          const y = topOffset + r * (cardH + gap) + cardH / 2;
+          const s = cols === 1 ? (i % 2 ? 1 : -1) : c < cols / 2 ? -1 : 1;
 
-      let landed = 0;
-      els.forEach((el, i) => {
-        const g = { x: grid[i].x, y: grid[i].y - pan };
-        const s = side[i];
-        const run = reduced ? 9 : (P - START - i * STEP) / FLIGHT;
-        const t = clamp(run);
-        if (t <= 0) {
-          if (el.style.visibility !== "hidden") el.style.visibility = "hidden";
-          prevSettled[i] = false;
-          return;
-        }
-        const e = 1 - (1 - t) ** 1.45;
-        const u = 1 - e;
-        const from = {
-          x: g.x + s * W * 0.2,
-          y: H / 2 + size.h * 0.75 + H * 0.08,
-        };
-        const via = { x: g.x + s * W * 0.03, y: g.y + H * 0.3 };
-        const x = u * u * from.x + 2 * u * e * via.x + e * e * g.x;
-        const y = u * u * from.y + 2 * u * e * via.y + e * e * g.y;
-        const z = Math.sin(Math.PI * t) * 140;
-        const v = (1 - t) ** 1.5;
-        const rx = 28 * v;
-        const ry = -s * 62 * v ** 1.3;
-        const rz = -s * 58 * v ** 1.2;
+          gsap.set(el, {
+            width: cardW,
+            height: cardH,
+            marginTop: -cardH / 2,
+            marginLeft: -cardW / 2,
+            visibility: "visible",
+            transformPerspective: perspective,
+            transformOrigin: "50% 50%",
+            force3D: true,
+          });
 
-        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`;
-        if (el.style.visibility !== "visible") el.style.visibility = "visible";
+          return {
+            el,
+            x,
+            y,
+            s,
+            litEl: el.querySelector("[data-card-lit]"),
+            shadeEl: el.querySelector("[data-card-shade]"),
+            sheenEl: el.querySelector("[data-card-sheen]"),
+          };
+        });
 
-        const bend = reduced ? 0 : curCurl * (1 - t) ** 1.2;
-        const flat = bend < 0.25;
-        const fill = reduced
-          ? 0
-          : smooth(clamp(t / 0.55)) * (1 - smooth(clamp((run - 0.95) / 0.4)));
-        const settledNow = flat && fill <= 0.001 && t >= 1;
+        // Pre-entry atmospheric glow approaching section top
+        if (aura || stickyScrim || bloomWrap) {
+          if (aura) gsap.set(aura, { y: H * 0.08, autoAlpha: 0.22 });
+          if (stickyScrim) gsap.set(stickyScrim, { autoAlpha: 0 });
+          if (bloomWrap) gsap.set(bloomWrap, { y: H * 0.16, autoAlpha: 0.14 });
 
-        if (!settledNow || !prevSettled[i]) {
-          const inner = bend / halfSeg;
-          const outer = (bend * 0.08) / halfSeg;
-          el.children[0].style.visibility = flat ? "hidden" : "";
-          el.children[1].style.visibility = flat ? "" : "hidden";
-          if (!flat) {
-            el.style.setProperty("--r", (s < 0 ? inner : outer).toFixed(3));
-            el.style.setProperty("--l", (s < 0 ? outer : inner).toFixed(3));
-            const face =
-              Math.cos((ry * Math.PI) / 180) * Math.cos((rx * Math.PI) / 180);
-            el.style.setProperty("--sh", (0.35 * (1 - face * face)).toFixed(3));
-            const edge = Math.min(0.32, bend / 320).toFixed(3);
-            el.style.setProperty("--edge-r", s < 0 ? edge : "0");
-            el.style.setProperty("--edge-l", s < 0 ? "0" : edge);
+          const entryTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: sec,
+              start: "top bottom",
+              end: "top top",
+              scrub: phone ? 0.65 : 0.8,
+              invalidateOnRefresh: true,
+            },
+          });
+
+          if (aura) {
+            entryTl.to(aura, { y: 0, autoAlpha: 0.82, duration: 0.65, ease: "sine.out" }, 0);
+            entryTl.to(aura, { autoAlpha: 0, duration: 0.35, ease: "power1.in" }, 0.65);
           }
-          el.style.setProperty("--fill", fill.toFixed(3));
-          prevSettled[i] = settledNow;
+          if (stickyScrim) {
+            entryTl.to(stickyScrim, { autoAlpha: 1, duration: 0.3, ease: "power2.inOut" }, 0.7);
+          }
         }
-        landed += smooth(clamp((t - 0.6) / 0.4)) / n;
-      });
-      pane.style.setProperty("--form", landed.toFixed(3));
 
-      const k = 1 - Math.exp(-dt * 6);
-      glow.x += (glow.tx - glow.x) * k;
-      glow.y += (glow.ty - glow.y) * k;
-      if (light) {
-        light.style.setProperty("--gx", `${(W / 2 + glow.x).toFixed(1)}px`);
-        light.style.setProperty("--gy", `${(H / 2 + glow.y).toFixed(1)}px`);
-      }
+        // Master pinned GSAP scroll choreography
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: sec,
+            pin: pane,
+            pinSpacing: true,
+            start: "top top",
+            end: () => `+=${scrollTravel}`,
+            scrub: phone ? 0.72 : 0.9,
+            anticipatePin: 1,
+            fastScrollEnd: true,
+            invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              pane.style.setProperty("--p", self.progress.toFixed(4));
+            },
+          },
+        });
 
-      const moving =
-        Math.abs(target - P) > 1e-4 ||
-        Math.abs(enterTarget - Enter) > 1e-4 ||
-        Math.abs(exitTarget - Exit) > 1e-4 ||
-        Math.abs(glow.tx - glow.x) + Math.abs(glow.ty - glow.y) > 0.5;
-      if (visible && moving) {
-        raf = requestAnimationFrame(frame);
-      } else {
-        running = false;
-      }
-    };
-
-    const wake = () => {
-      if (running || !visible) return;
-      running = true;
-      then = performance.now();
-      raf = requestAnimationFrame(frame);
-    };
-
-    const onScrollWake = () => {
-      // Fallback visibility check so mobile anchor jumps or fast swipes never stall waiting for IntersectionObserver
-      if (!visible) {
-        const r = sec.getBoundingClientRect();
-        if (r.bottom > -280 && r.top < window.innerHeight + 280) {
-          visible = true;
+        // Intro exits cleanly while compact eyebrow locks under navbar
+        if (introInner) {
+          tl.fromTo(
+            introInner,
+            { y: 0, scale: 1, autoAlpha: 1 },
+            {
+              y: reduced ? -24 : -90,
+              scale: reduced ? 1 : 0.93,
+              autoAlpha: 0,
+              duration: 1.5,
+              ease: "power2.inOut",
+              force3D: true,
+            },
+            0
+          );
         }
+
+        if (eyebrow) {
+          tl.fromTo(
+            eyebrow,
+            { y: 14, autoAlpha: 0 },
+            { y: 0, autoAlpha: 1, duration: 0.95, ease: "power3.out", force3D: true },
+            0.55
+          );
+        }
+
+        if (bloomWrap) {
+          tl.to(
+            bloomWrap,
+            { y: 0, autoAlpha: 1, duration: 5.8, ease: "sine.inOut", force3D: true },
+            0.8
+          );
+        }
+
+        if (lightEl) {
+          tl.fromTo(
+            lightEl,
+            { autoAlpha: 0 },
+            { autoAlpha: 0.76, duration: 4.5, ease: "sine.out" },
+            2.4
+          );
+        }
+
+        // Card-by-card wind arc flight & cobalt wash drain
+        slots.forEach(({ el, x, y, s, litEl, shadeEl, sheenEl }, i) => {
+          const cardStart = 0.75 + i * 1.18;
+          const flight = 2.55;
+
+          if (reduced) {
+            gsap.set(el, {
+              x,
+              y: y + 28,
+              z: 0,
+              scale: 0.98,
+              rotationX: 0,
+              rotationY: 0,
+              rotationZ: 0,
+              autoAlpha: 0,
+            });
+            if (litEl) gsap.set(litEl, { autoAlpha: 0 });
+            if (shadeEl) gsap.set(shadeEl, { autoAlpha: 0 });
+            if (sheenEl) gsap.set(sheenEl, { autoAlpha: 0 });
+            // Leave reduced-motion cards calmly settled in grid with pure opacity crossfade
+
+            tl.to(
+              el,
+              { y, scale: 1, autoAlpha: 1, duration: flight * 0.75, ease: "power2.out" },
+              cardStart
+            );
+            return;
+          }
+
+          gsap.set(el, {
+            x: x + s * W * (phone ? 0.16 : 0.21),
+            y: H * 0.62 + cardH * 0.65,
+            z: -140,
+            scale: 0.8,
+            rotationX: 28 * tiltMult,
+            rotationY: -s * 48 * tiltMult,
+            rotationZ: -s * 24 * tiltMult,
+            autoAlpha: 0,
+          });
+
+          if (litEl) gsap.set(litEl, { autoAlpha: 1 });
+          if (shadeEl) gsap.set(shadeEl, { autoAlpha: 0.28 });
+          if (sheenEl) gsap.set(sheenEl, { xPercent: -75, autoAlpha: 0 });
+
+          // Quick fade-in on takeoff
+          tl.to(el, { autoAlpha: 1, duration: flight * 0.2, ease: "power1.out" }, cardStart);
+
+          // Differing X / Y ease curves generate a continuous quadratic arc
+          tl.to(el, { x, duration: flight, ease: "power2.out" }, cardStart);
+          tl.to(el, { y, duration: flight, ease: "power3.out" }, cardStart);
+
+          // 3D depth swell & wind paper untwist
+          tl.to(
+            el,
+            {
+              z: 92,
+              scale: 1.035,
+              rotationX: 11 * tiltMult,
+              rotationY: s * 10 * tiltMult,
+              rotationZ: s * 4.5 * tiltMult,
+              duration: flight * 0.44,
+              ease: "sine.inOut",
+            },
+            cardStart
+          ).to(
+            el,
+            {
+              z: 0,
+              scale: 1,
+              rotationX: 0,
+              rotationY: 0,
+              rotationZ: 0,
+              duration: flight * 0.56,
+              ease: "power3.out",
+            },
+            cardStart + flight * 0.44
+          );
+
+          if (shadeEl) {
+            tl.to(shadeEl, { autoAlpha: 0, duration: flight, ease: "power2.out" }, cardStart);
+          }
+
+          if (sheenEl) {
+            tl.to(
+              sheenEl,
+              {
+                xPercent: 145,
+                autoAlpha: 0.48,
+                duration: flight * 0.55,
+                ease: "sine.out",
+              },
+              cardStart + flight * 0.22
+            ).to(
+              sheenEl,
+              {
+                autoAlpha: 0,
+                duration: flight * 0.35,
+                ease: "power1.in",
+              },
+              cardStart + flight * 0.7
+            );
+          }
+
+          // Smooth cobalt/periwinkle wash drain slightly after card settles
+          if (litEl) {
+            tl.to(
+              litEl,
+              { autoAlpha: 0, duration: 1.05, ease: "power2.inOut" },
+              cardStart + flight * 0.72
+            );
+          }
+        });
+
+        // Smooth 1-column mobile stack pan when viewport height leaves vertical overflow
+        if (overflow > 0) {
+          tl.to(
+            stage,
+            { y: -overflow, duration: 3.8, ease: "sine.inOut", force3D: true },
+            4.55
+          );
+          if (eyebrow && overflow > 36) {
+            tl.to(
+              eyebrow,
+              { y: -12, autoAlpha: 0, duration: 1.1, ease: "power2.in", force3D: true },
+              4.55
+            );
+          }
+        }
+
+        // Gentle hold on settled cards before unpinning to outro
+        tl.to({}, { duration: 1.3 }, 8.7);
+
+        // Outro bottom seal dissolve back into ruled notebook background (immediateRender: false avoids idle reset conflict)
+        if (bottomSeal) {
+          gsap.fromTo(
+            bottomSeal,
+            { autoAlpha: 1, y: 0 },
+            {
+              autoAlpha: 0,
+              y: H * 0.34,
+              ease: "sine.inOut",
+              immediateRender: false,
+              scrollTrigger: {
+                trigger: sec,
+                start: "bottom bottom",
+                end: "bottom 42%",
+                scrub: phone ? 0.65 : 0.8,
+                invalidateOnRefresh: true,
+              },
+            }
+          );
+        }
+      }, sec);
+
+      if (typeof cfg.onLayout === "function") {
+        cfg.onLayout();
       }
-      wake();
     };
 
-    const io = new IntersectionObserver(
-      ([e]) => {
-        visible = e.isIntersecting;
-        wake();
-      },
-      { rootMargin: "280px" }
-    );
-    io.observe(sec);
-    window.addEventListener("scroll", onScrollWake, { passive: true });
+    buildTimeline();
 
-    layout();
+    // Debounced resize handler ignores mobile browser toolbar height micro-jitter (< 110px)
     const ro = new ResizeObserver(() => {
-      layout();
-      wake();
+      const nextW = pane.clientWidth;
+      const nextH = pane.clientHeight;
+      if (nextW <= 0 || nextH <= 0) return;
+      if (Math.abs(nextW - lastW) < 2 && Math.abs(nextH - lastH) < 110) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => {
+        buildTimeline();
+        ScrollTrigger.refresh();
+      }, 120);
     });
     ro.observe(pane);
-    wake();
+
+    // Desktop pointer spotlight smoothed through GSAP quickTo (no manual rAF loop)
+    let setGx = null;
+    let setGy = null;
+    if (lightEl) {
+      setGx = gsap.quickTo(lightEl, "--gx", { duration: 0.65, ease: "power3.out" });
+      setGy = gsap.quickTo(lightEl, "--gy", { duration: 0.65, ease: "power3.out" });
+      gsap.set(lightEl, { "--gx": 50, "--gy": 52 });
+    }
 
     const onMove = (e) => {
-      if (e.pointerType === "touch") return;
+      if (e.pointerType === "touch" || !setGx || !setGy) return;
       const b = pane.getBoundingClientRect();
-      glow.tx = e.clientX - b.left - b.width / 2;
-      glow.ty = e.clientY - b.top - b.height / 2;
-      wake();
+      if (!b.width || !b.height) return;
+      setGx(((e.clientX - b.left) / b.width) * 100);
+      setGy(((e.clientY - b.top) / b.height) * 100);
     };
+
     const onLeave = () => {
-      glow.tx = 0;
-      glow.ty = box.y + box.h / 2;
-      wake();
+      if (!setGx || !setGy) return;
+      setGx(50);
+      setGy(52);
     };
-    onLeave();
+
     pane.addEventListener("pointermove", onMove);
     pane.addEventListener("pointerleave", onLeave);
 
     return () => {
-      cancelAnimationFrame(raf);
-      io.disconnect();
-      window.removeEventListener("scroll", onScrollWake);
+      clearTimeout(resizeTimer);
       ro.disconnect();
       pane.removeEventListener("pointermove", onMove);
       pane.removeEventListener("pointerleave", onLeave);
+      if (ctx) ctx.revert();
     };
-  }, [cards.length, seg]);
+  }, [cards.length]);
 
   return (
     <section
       ref={sectionRef}
       className={`ca-cd-section ${className}`}
-      style={{ height: `calc(${seg < 24 ? Math.min(length, 2.85) : length} * 100vh)` }}
     >
       <div
         ref={panelRef}
@@ -420,25 +469,20 @@ export function CardDeal({
           "--shade": shade,
           "--radius": `${radius}px`,
           "--p": 0,
-          "--enter": 0,
-          "--exit": 0,
-          "--form": 0,
-          "--pan": 0,
         }}
       >
         {children}
         <div
+          ref={lightRef}
           data-light=""
           aria-hidden="true"
           className="ca-cd-light"
           style={{
-            opacity:
-              "calc(var(--form) * 0.72 * (1 - clamp(0, (var(--exit, 0) - 0.65) * 2.2, 0.75)))",
             background:
-              "radial-gradient(circle 34vmax at var(--gx, 50%) var(--gy, 50%), color-mix(in srgb, var(--tint) 90%, white) 0%, color-mix(in srgb, var(--tint) 45%, transparent) 38%, transparent 70%)",
+              "radial-gradient(circle 34vmax at calc(var(--gx, 50) * 1%) calc(var(--gy, 50) * 1%), color-mix(in srgb, var(--tint) 90%, white) 0%, color-mix(in srgb, var(--tint) 45%, transparent) 38%, transparent 70%)",
           }}
         />
-        <div className="ca-cd-stage" aria-hidden="true">
+        <div ref={stageRef} className="ca-cd-stage" aria-hidden="true">
           {cards.map((card, i) => (
             <div
               key={i}
@@ -446,17 +490,36 @@ export function CardDeal({
               className="ca-cd-card"
               style={{ visibility: "hidden" }}
             >
-              <div data-strips="" className="ca-cd-strips">
-                <Strip card={card} side={1} k={0} seg={seg} />
-                <Strip card={card} side={-1} k={0} seg={seg} />
+              <div className="ca-cd-card-plain" style={{ borderRadius: "var(--radius)" }}>
+                {card.content}
               </div>
               <div
-                data-flat=""
-                className="ca-cd-flat"
-                style={{ borderRadius: "var(--radius)", visibility: "hidden" }}
+                data-card-lit=""
+                className="ca-cd-card-lit ca-cd-layer-lit"
+                style={{
+                  borderRadius: "var(--radius)",
+                  "--deal-bg": "var(--tint)",
+                  "--deal-ink": "var(--tint-ink)",
+                  "--deal-mute": "color-mix(in srgb, var(--tint-ink) 78%, transparent)",
+                  "--deal-border": "color-mix(in srgb, var(--tint-ink) 28%, transparent)",
+                  "--deal-badge-bg": "rgba(255, 255, 255, 0.96)",
+                }}
               >
-                <Face card={card} />
+                {card.content}
               </div>
+              <span
+                data-card-shade=""
+                className="ca-cd-shade"
+                style={{
+                  borderRadius: "var(--radius)",
+                  background: "linear-gradient(135deg, var(--shade), transparent 65%)",
+                }}
+              />
+              <span
+                data-card-sheen=""
+                className="ca-cd-sheen"
+                style={{ borderRadius: "var(--radius)" }}
+              />
             </div>
           ))}
         </div>

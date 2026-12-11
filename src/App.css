@@ -7752,8 +7752,7 @@
 }
 
 .ca-cd-panel {
-  position: sticky;
-  top: 0;
+  position: relative;
   height: 100vh;
   height: 100svh;
   width: 100%;
@@ -7798,9 +7797,6 @@
       rgba(183, 198, 239, 0) 100%);
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 14%, #000 32%, #000 72%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 14%, #000 32%, #000 72%, transparent 100%);
-  /* Softly blooms during pre-dock scroll entry, then fades out cleanly as panel docks */
-  opacity: calc(clamp(0.16, var(--enter, 0) * 0.88, 0.85) * (1 - clamp(0, (var(--enter, 0) - 0.82) * 5.6, 1)));
-  transform: translateY(calc((1 - var(--enter, 0)) * 7svh));
   will-change: transform, opacity;
 }
 
@@ -7810,15 +7806,13 @@
   height: 46svh;
   pointer-events: none;
   z-index: 1;
-  /* Keeps lower lavender mist uniform during card dealing, then glides smoothly away before outro meets edge */
+  /* Keeps lower lavender mist uniform during card dealing, then glides smoothly away via GSAP before outro meets edge */
   background: linear-gradient(180deg,
       rgba(216, 214, 250, 0) 0%,
       rgba(216, 214, 250, 0.55) 24%,
       rgba(212, 216, 250, 0.9) 48%,
       #d6dcfb 72%,
       #d6dcfb 100%);
-  opacity: clamp(0, 1 - var(--exit, 0) * 1.36, 1);
-  transform: translateY(calc(var(--exit, 0) * 38svh));
   will-change: transform, opacity;
 }
 
@@ -7829,8 +7823,6 @@
   z-index: 1;
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 10%, #000 24%, #000 72%, rgba(0, 0, 0, 0.42) 86%, rgba(0, 0, 0, 0.1) 93.5%, transparent 97%);
   mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 10%, #000 24%, #000 72%, rgba(0, 0, 0, 0.42) 86%, rgba(0, 0, 0, 0.1) 93.5%, transparent 97%);
-  opacity: calc((0.12 + var(--form, 0) * 0.88) * (1 - clamp(0, (var(--exit, 0) - 0.62) * 2.2, 0.72)));
-  transform: translateY(calc((1 - var(--form, 0)) * 18svh));
   will-change: transform, opacity;
 }
 
@@ -7851,8 +7843,6 @@
   height: 54svh;
   z-index: 1;
   pointer-events: none;
-  /* Engages smoothly only once docked behind fixed navbar, unifying the top strip with soft periwinkle mist */
-  opacity: clamp(0, (var(--enter, 0) - 0.94) * 16.6, 1);
   background: linear-gradient(180deg,
       #cfdcf9 0%,
       #d4d7fa 46%,
@@ -7866,8 +7856,10 @@
   inset: 0;
   z-index: 2;
   pointer-events: none;
+  opacity: 0;
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 72%, rgba(0, 0, 0, 0.45) 86%, rgba(0, 0, 0, 0.12) 93.5%, transparent 97%);
   mask-image: linear-gradient(180deg, #000 0%, #000 72%, rgba(0, 0, 0, 0.45) 86%, rgba(0, 0, 0, 0.12) 93.5%, transparent 97%);
+  will-change: opacity;
 }
 
 .ca-cd-eyebrow {
@@ -7882,7 +7874,8 @@
   gap: 0.65rem;
   max-width: calc(100vw - 32px);
   white-space: nowrap;
-  opacity: calc(clamp(0, (var(--p, 0) - 0.08) * 9, 1) * (1 - clamp(0, (var(--pan, 0) - 32) / 48, 1)));
+  opacity: 0;
+  will-change: transform, opacity;
 }
 
 .ca-cd-eyebrow-pill {
@@ -7926,10 +7919,7 @@
   align-items: center;
   gap: 0.65rem;
   max-width: min(760px, 100%);
-  opacity: clamp(0, 1 - (var(--p, 0) - 0.01) * 11, 1);
-  transform: translateY(calc(clamp(0, var(--p, 0) - 0.01, 0.1) * -55svh));
-  filter: blur(calc(clamp(0, var(--p, 0) - 0.01, 0.1) * 48px));
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
 }
 
 .ca-cd-intro-headline {
@@ -7967,7 +7957,7 @@
   text-transform: uppercase;
 }
 
-/* 3D Strip Hierarchy */
+/* GPU Card Layers driven by GSAP */
 .ca-cd-stage {
   position: absolute;
   top: 50%;
@@ -7977,75 +7967,46 @@
   z-index: 4;
   pointer-events: none;
   transform-style: preserve-3d;
+  will-change: transform;
 }
 
 .ca-cd-card {
   position: absolute;
   top: 0;
   left: 0;
-  will-change: transform;
+  will-change: transform, opacity;
   transform-style: preserve-3d;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
-.ca-cd-strips {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-}
-
-.ca-cd-strip {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  transform-style: preserve-3d;
-}
-
-.ca-cd-strip-window {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -1px;
-  right: -1px;
-  overflow: hidden;
-}
-
-.ca-cd-strip-ref {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 1px;
-  right: 1px;
-}
-
-.ca-cd-strip-slice {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  overflow: hidden;
-}
-
-.ca-cd-strip-next {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-}
-
-.ca-cd-flat {
+.ca-cd-card-plain {
   position: absolute;
   inset: 0;
   overflow: hidden;
   box-shadow: 0 18px 40px -12px rgba(48, 66, 130, 0.2);
 }
 
-.ca-cd-layer {
+.ca-cd-card-lit {
   position: absolute;
   inset: 0;
+  overflow: hidden;
+  will-change: opacity;
 }
 
 .ca-cd-shade {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  will-change: opacity;
+}
+
+.ca-cd-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.42) 48%, transparent 74%);
+  will-change: transform, opacity;
 }
 
 .ca-sr-only {
@@ -8268,11 +8229,5 @@
 @media (prefers-reduced-motion: reduce) {
   .ca-cd-eyebrow {
     opacity: 1;
-  }
-
-  .ca-cd-intro-inner {
-    opacity: 0;
-    transform: none;
-    filter: none;
   }
 }
